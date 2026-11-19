@@ -7,5 +7,5 @@
     "module": "esnext",
     "lib": ["ES2022", "DOM"]
   },
-  "include": ["**/*.ts", "**/*.mjs", "../playwright.config.ts"]
+  "include": ["**/*.ts", "**/*.mjs", "../playwright.config.ts", "../playwright.ui.config.ts"]
 }

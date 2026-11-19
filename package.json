@@ -34,7 +34,8 @@
     "prepare": "husky",
     "db:setup": "pnpm db:migrate:deploy && pnpm db:roles && pnpm db:seed",
     "secrets:reencrypt": "pnpm --filter @wacrm/worker exec tsx src/scripts/reencrypt.ts",
-    "events:requeue": "pnpm --filter @wacrm/worker exec tsx src/scripts/requeue-events.ts"
+    "events:requeue": "pnpm --filter @wacrm/worker exec tsx src/scripts/requeue-events.ts",
+    "ui:screens": "playwright test -c playwright.ui.config.ts"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [

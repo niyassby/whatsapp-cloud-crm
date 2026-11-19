@@ -468,6 +468,20 @@ Operator docs: `infra/deployment.md` (hosting, releases, zero-downtime migration
 - Acceptance (2026-11-19): a fresh staging environment deployed from `infra/deployment.md` alone (clean copy of the tree, `pnpm install --frozen-lockfile`, build with the env file, a new database and owner, `migrate deploy`, runtime role, plans and rate cards, the processes run with `node --env-file`, `NODE_ENV=production` with `STAGING_TEST_DOUBLES`) passed the full e2e suite: 86 of 86 with `E2E_EXTERNAL=1`.
 - Found by the acceptance and load runs, and fixed: rate-limit keys are now under `QUEUE_PREFIX` (`RateLimiter` prefixes every key), so environments sharing a Redis do not share login and signup counters; WhatsApp contacts are created with `INSERT ... ON CONFLICT DO NOTHING` and `uuidv7()` (`packages/shared/src/ids.ts`), so a new customer's simultaneous first messages no longer fail a job or report `contact.created` twice; the e2e workspace helper frees its number when its setup fails after connecting, and accepts invitations from a random forwarded address; the fake Meta's template list now shows its approval, as Meta's does.
 
+## UI redesign (docs/ui)
+
+The brief is `REDESIGN-PROMPT.md` (repo root; its own header says to keep it at `docs/ui/REDESIGN-PROMPT.md`). It runs in phases UI-0 to UI-5 under the same one-phase-then-stop rule as the build phases above.
+
+- UI-0 (audit and design plan) DONE, awaiting approval: `docs/ui/audit.md`, `docs/ui/design-plan.md`, `docs/ui/bundle-before.md`, before screenshots in `docs/ui/screens/ui0-before/`. No product code was changed.
+- Screenshot harness: `playwright.ui.config.ts` and `e2e/ui/screens.spec.ts`. Run `pnpm db:demo` once, start the API and a **production** web (`pnpm --filter @wacrm/web exec next build` then `next start -p 3000`; `next dev` compiles too slowly on this PC and aborts navigations), then `UI_PHASE=<name> pnpm ui:screens` (add `-g "light desktop"` to run one of the four theme/size combinations, about 6 minutes each). Not part of `pnpm test:e2e`.
+- Rules that already apply to any web change: product name and logo only through one constant (to be created in UI-1), no hard-coded palette colors, statuses through one mapping, `dir="auto"` on message text and names.
+
+## UI decisions
+
+Add one line per decision: date, decision, reason.
+
+- 2026-11-19: UI-0 screenshots are taken from a production build against `pnpm db:demo` data. Reason: the seeded org is empty, and `next dev` aborts navigations while compiling routes.
+
 ## Troubleshooting
 
 - Local services run without Docker on the development PC (`infra/native-setup.md`): PostgreSQL 18 as a Windows service on 5433, Memurai (Redis) on 6379, and SeaweedFS and Mailpit from `.tools/` via `pnpm services:up`. If a test or the app cannot reach one, run `pnpm services:status`; logs are in `.tools/logs`.
