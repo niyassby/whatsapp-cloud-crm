@@ -112,8 +112,8 @@ test('a scheduled campaign shows its time zone, and can be cancelled', async () 
   await expect(owner.getByTestId('campaign-status')).toHaveText('Scheduled');
   await expect(owner.getByText('(Asia/Tokyo)')).toBeVisible();
 
-  owner.once('dialog', (dialog) => void dialog.accept());
   await owner.getByRole('button', { name: 'Cancel campaign' }).click();
+  await owner.getByRole('dialog').getByRole('button', { name: 'Cancel campaign' }).click();
   await expect(owner.getByTestId('campaign-status')).toHaveText('Cancelled');
 });
 

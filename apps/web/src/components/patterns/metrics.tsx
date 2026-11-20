@@ -10,16 +10,21 @@ export function StatCard({
   value,
   hint,
   className,
+  testId,
 }: {
   label: string;
   value: ReactNode;
   hint?: ReactNode;
   className?: string;
+  /** For tests: placed on the value. */
+  testId?: string;
 }) {
   return (
     <div className={cn('min-w-0 px-4 py-3', className)}>
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="tnum mt-1 truncate text-xl font-semibold">{value}</dd>
+      <dd data-testid={testId} className="tnum mt-1 truncate text-xl font-semibold">
+        {value}
+      </dd>
       {hint && <p className="mt-0.5 text-xs text-subtle-foreground">{hint}</p>}
     </div>
   );
@@ -47,12 +52,15 @@ export function UsageMeter({
   used,
   limit,
   format = (n) => n.toLocaleString('en-GB'),
+  testId,
 }: {
   label: string;
   used: number;
   /** null means the plan has no limit. */
   limit: number | null;
   format?: (n: number) => string;
+  /** For tests: placed on the "2 of 10" text. */
+  testId?: string;
 }) {
   const ratio = limit ? Math.min(used / limit, 1) : 0;
   const state = !limit ? 'ok' : used >= limit ? 'full' : ratio >= 0.8 ? 'near' : 'ok';
@@ -61,7 +69,11 @@ export function UsageMeter({
       <div className="flex items-baseline justify-between gap-2 text-sm">
         <span className="font-medium">{label}</span>
         <span className="tnum text-muted-foreground">
-          {format(used)} {limit ? `of ${format(limit)}` : '(no limit)'}
+          <span data-testid={testId}>
+            {format(used)}
+            {limit ? ` of ${format(limit)}` : ''}
+          </span>
+          {!limit && ' (no limit)'}
         </span>
       </div>
       {limit ? (

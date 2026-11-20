@@ -2,12 +2,12 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import type { IntegrationConnectionDto, IntegrationEventDto } from '@wacrm/shared';
-import { ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useState } from 'react';
 import { toast } from 'sonner';
 import { ConnectorFields } from '@/components/integrations/connect-dialog';
+import { ConfirmDialog } from '@/components/patterns/confirm-dialog';
+import { StatusBadge } from '@/components/patterns/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,8 +33,6 @@ import { api } from '@/lib/api';
 import { handleApiError } from '@/lib/forms';
 import {
   integrationKeys,
-  STATUS_LABELS,
-  STATUS_VARIANT,
   useConnection,
   useConnectors,
   useIntegrationEvents,
@@ -200,6 +198,7 @@ export default function ConnectionPage() {
   const connectors = useConnectors();
   const [reconnecting, setReconnecting] = useState(false);
 
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   if (connection.isPending) return <Skeleton className="h-64 w-full" />;
   if (!connection.data) return <p className="text-sm text-muted-foreground">Not found.</p>;
   const c = connection.data;
@@ -238,8 +237,6 @@ export default function ConnectionPage() {
     }
   };
   const disconnect = async () => {
-    if (!window.confirm(`Disconnect ${c.name}? Its credentials are deleted and webhooks stop.`))
-      return;
     try {
       refresh(
         await api<IntegrationConnectionDto>(`/integrations/connections/${id}/disconnect`, {
@@ -254,12 +251,6 @@ export default function ConnectionPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <Link
-        href="/integrations"
-        className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:underline"
-      >
-        <ArrowLeft className="size-4" aria-hidden /> Integrations
-      </Link>
       <Suspense>
         <Connected />
       </Suspense>
@@ -268,7 +259,7 @@ export default function ConnectionPage() {
           <h1 className="text-2xl font-semibold">{c.name}</h1>
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             {connector?.name ?? c.connectorKey}
-            <Badge variant={STATUS_VARIANT[c.status]}>{STATUS_LABELS[c.status]}</Badge>
+            <StatusBadge domain="connection" status={c.status} />
           </p>
         </div>
         {c.status !== 'disconnected' && (
@@ -284,9 +275,18 @@ export default function ConnectionPage() {
                 Reconnect
               </Button>
             )}
-            <Button variant="ghost" onClick={() => void disconnect()}>
+            <Button variant="ghost" onClick={() => setConfirmDisconnect(true)}>
               Disconnect
             </Button>
+            <ConfirmDialog
+              open={confirmDisconnect}
+              onOpenChange={setConfirmDisconnect}
+              title={`Disconnect ${c.name}?`}
+              description="Its credentials are deleted and its webhooks stop. Flows that use it will fail until you connect it again."
+              confirmLabel="Disconnect"
+              destructive
+              onConfirm={() => void disconnect()}
+            />
           </div>
         )}
       </div>

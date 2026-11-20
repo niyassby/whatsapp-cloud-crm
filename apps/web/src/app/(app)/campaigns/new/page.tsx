@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ChangeEvent, type FormEvent, useMemo, useState } from 'react';
 import { FormField } from '@/components/form-field';
+import { Stepper } from '@/components/patterns/stepper';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -117,9 +118,10 @@ export default function NewCampaignPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <form onSubmit={(e) => void submit(e)} className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
+      <form onSubmit={(e) => void submit(e)} className="mx-auto flex max-w-2xl flex-col gap-4">
         <div>
           <h1 className="text-xl font-semibold">New campaign</h1>
+          <Stepper steps={['Set up', 'Review and start', 'Results']} current={0} className="mt-3" />
           <p className="text-sm text-muted-foreground">
             This saves a draft. You see who it reaches and what it costs before anything sends.
           </p>

@@ -15,8 +15,10 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { CampaignStatusBadge } from '@/components/campaigns/campaign-status';
+import { Stepper } from '@/components/patterns/stepper';
 import { FormField } from '@/components/form-field';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ConfirmDialog } from '@/components/patterns/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -51,15 +53,13 @@ const ALL = '__all__';
 
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-2xl tabular-nums" data-testid={`stat-${label.toLowerCase()}`}>
-          {value}
-        </CardTitle>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      </CardHeader>
-    </Card>
+    <div className="rounded-lg border bg-surface px-4 py-3">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="tnum mt-1 text-xl font-semibold" data-testid={`stat-${label.toLowerCase()}`}>
+        {value}
+      </p>
+      {hint && <p className="mt-0.5 text-xs text-subtle-foreground">{hint}</p>}
+    </div>
   );
 }
 
@@ -254,6 +254,7 @@ function Controls({ report }: { report: CampaignReportDto }) {
   const queryClient = useQueryClient();
   const { campaign } = report;
   const [busy, setBusy] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   const act = async (action: 'pause' | 'resume' | 'cancel') => {
     setBusy(true);
@@ -280,17 +281,24 @@ function Controls({ report }: { report: CampaignReportDto }) {
         </Button>
       )}
       {['scheduled', 'preparing', 'running', 'paused'].includes(campaign.status) && (
-        <Button
-          variant="outline"
-          disabled={busy}
-          onClick={() => {
-            if (window.confirm('Cancel this campaign? Messages not yet sent will not go out.')) {
-              void act('cancel');
-            }
-          }}
-        >
-          Cancel campaign
-        </Button>
+        <>
+          <Button variant="outline" disabled={busy} onClick={() => setConfirmCancel(true)}>
+            Cancel campaign
+          </Button>
+          <ConfirmDialog
+            open={confirmCancel}
+            onOpenChange={setConfirmCancel}
+            title={`Cancel ${campaign.name}?`}
+            description="Messages not yet sent will not go out. Funds held for them are released. This cannot be undone."
+            confirmLabel="Cancel campaign"
+            destructive
+            loading={busy}
+            onConfirm={async () => {
+              await act('cancel');
+              setConfirmCancel(false);
+            }}
+          />
+        </>
       )}
       <Button
         variant="outline"
@@ -448,12 +456,9 @@ export default function CampaignPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-5xl flex-col gap-4 p-6">
+      <div className="mx-auto flex max-w-5xl flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <Link href="/campaigns" className="text-sm text-muted-foreground hover:underline">
-              Campaigns
-            </Link>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-semibold">{campaign.name}</h1>
               <span data-testid="campaign-status">
@@ -470,6 +475,11 @@ export default function CampaignPage() {
           </div>
           {campaign.status !== 'draft' && <Controls report={report} />}
         </div>
+
+        <Stepper
+          steps={['Set up', 'Review and start', 'Results']}
+          current={campaign.status === 'draft' ? 1 : 2}
+        />
 
         {campaign.status === 'draft' ? (
           <Review campaign={campaign} />

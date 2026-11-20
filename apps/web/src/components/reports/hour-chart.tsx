@@ -61,7 +61,7 @@ export function HourChart({ hours }: { hours: { hour: number; inbound: number }[
   const point = hover === null ? null : hours[hover];
 
   return (
-    <div className="flex flex-col gap-2 [--series-1:#2a78d6] dark:[--series-1:#3987e5]">
+    <div className="flex flex-col gap-2 [--series-1:var(--chart-1)]">
       <div className="flex justify-end">
         <Button variant="ghost" size="sm" onClick={() => setAsTable((v) => !v)}>
           {asTable ? 'View as chart' : 'View as table'}
@@ -89,7 +89,7 @@ export function HourChart({ hours }: { hours: { hour: number; inbound: number }[
       ) : (
         <div
           ref={ref}
-          className="relative outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative w-full min-w-0 overflow-hidden outline-none"
           tabIndex={0}
           role="img"
           aria-label="Messages from customers by hour of the day. Use the arrow keys to read each hour."

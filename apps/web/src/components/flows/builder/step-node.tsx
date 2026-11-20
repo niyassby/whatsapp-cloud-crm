@@ -10,10 +10,23 @@ import {
   nodeSummary,
 } from '@wacrm/shared';
 import { Handle, type NodeProps, Position } from '@xyflow/react';
+import { CircleHelp, Flag, GitBranch, MessageSquare, Wrench, type LucideIcon } from 'lucide-react';
 import { CircleAlert, Zap } from 'lucide-react';
 import { memo } from 'react';
 import { TRIGGER_LABELS } from '@/lib/flows';
 import { cn } from '@/lib/utils';
+
+/**
+ * Each kind of step has its own icon and tint, and its group name sits under the title, so the
+ * category never depends on color alone. Tints are design tokens (docs/ui/design-plan.md).
+ */
+const CATEGORY: Record<string, { icon: LucideIcon; header: string; group: string }> = {
+  messages: { icon: MessageSquare, header: 'bg-accent-subtle text-primary', group: 'Message' },
+  questions: { icon: CircleHelp, header: 'bg-info-subtle text-info', group: 'Question' },
+  logic: { icon: GitBranch, header: 'bg-muted text-foreground', group: 'Logic' },
+  actions: { icon: Wrench, header: 'bg-success-subtle text-success', group: 'Action' },
+  finish: { icon: Flag, header: 'bg-muted text-muted-foreground', group: 'Finish' },
+};
 
 export interface StepNodeData extends Record<string, unknown> {
   step: FlowNode;
@@ -35,27 +48,38 @@ export const StepNode = memo(function StepNode({ data, selected }: NodeProps) {
   const { step, isStart, errors, visited, current } = data as StepNodeData;
   const meta = FLOW_NODE_META[step.type];
   const handles = nodeHandles(step);
+  const category = CATEGORY[meta.group] ?? CATEGORY.logic!;
+  const CategoryIcon = category.icon;
   return (
     <div
       data-testid={`step-${step.id}`}
       className={cn(
-        'w-64 rounded-lg border bg-card text-card-foreground shadow-sm',
+        'w-64 rounded-lg border bg-card text-card-foreground',
         selected && 'ring-2 ring-primary',
         visited && !current && 'border-primary/60',
-        current && 'ring-2 ring-amber-500',
-        errors.length > 0 && 'border-destructive',
+        current && 'ring-2 ring-warning',
+        errors.length > 0 && 'border-danger',
       )}
     >
       <Handle type="target" position={Position.Top} className="!size-3" />
-      <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
-        <span className="text-sm font-medium">{meta.label}</span>
+      <div
+        className={cn(
+          'flex items-center justify-between gap-2 rounded-t-lg border-b px-3 py-2',
+          category.header,
+        )}
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          <CategoryIcon className="size-4 shrink-0" aria-hidden />
+          <span className="truncate text-sm font-medium">{meta.label}</span>
+          <span className="shrink-0 text-[10px] opacity-80">{category.group}</span>
+        </span>
         <span className="flex items-center gap-1">
           {isStart && (
-            <span className="rounded bg-primary/10 px-1.5 text-xs text-primary">First step</span>
+            <span className="rounded bg-surface px-1.5 text-xs text-primary">First step</span>
           )}
           {errors.length > 0 && (
             <span title={errors.join('\n')} aria-label={`${errors.length} problems`}>
-              <CircleAlert className="size-4 text-destructive" aria-hidden />
+              <CircleAlert className="size-4 text-danger" aria-hidden />
             </span>
           )}
         </span>
@@ -96,24 +120,19 @@ export const TriggerNode = memo(function TriggerNode({ data, selected }: NodePro
     <div
       data-testid="step-trigger"
       className={cn(
-        'w-64 rounded-lg border-2 border-dashed bg-card px-3 py-2 shadow-sm',
+        'w-64 rounded-lg border-2 border-dashed bg-card px-3 py-2',
         selected && 'ring-2 ring-primary',
-        errors.length > 0 && 'border-destructive',
+        errors.length > 0 && 'border-danger',
       )}
     >
       <div className="flex items-center gap-2 text-sm font-medium">
-        <Zap className="size-4 text-amber-500" aria-hidden /> Starts when
+        <Zap className="size-4 text-warning" aria-hidden /> Starts when
       </div>
       <p className="text-xs text-muted-foreground">
         {FLOW_TRIGGER_TYPES.includes(trigger.type) ? TRIGGER_LABELS[trigger.type] : trigger.type}
         {detail ? `: ${detail}` : ''}
       </p>
-      <Handle
-        id="start"
-        type="source"
-        position={Position.Bottom}
-        className="!size-3 !bg-amber-500"
-      />
+      <Handle id="start" type="source" position={Position.Bottom} className="!size-3 !bg-warning" />
     </div>
   );
 });

@@ -15,6 +15,12 @@ import { useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { TopupDialog } from '@/components/billing/topup-dialog';
+import { MetricRow, StatCard } from '@/components/patterns/metrics';
+import { PageHeader } from '@/components/patterns/page-header';
+import { EmptyState, ErrorState } from '@/components/patterns/states';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { formatDateTime } from '@/lib/format';
+import { useTimezone } from '@/lib/use-timezone';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -55,28 +61,11 @@ const toDateInput = (date: Date) => date.toISOString().slice(0, 10);
 function Summary({ wallet }: { wallet: WalletDto }) {
   const money = (micros: number) => formatMoney(micros, wallet.currency);
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      <Card>
-        <CardHeader>
-          <CardDescription>Balance</CardDescription>
-          <CardTitle className="text-2xl" data-testid="wallet-balance">
-            {money(wallet.balanceMicros)}
-          </CardTitle>
-        </CardHeader>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardDescription>Held for campaigns</CardDescription>
-          <CardTitle className="text-2xl">{money(wallet.reservedMicros)}</CardTitle>
-        </CardHeader>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardDescription>Available to send</CardDescription>
-          <CardTitle className="text-2xl">{money(wallet.availableMicros)}</CardTitle>
-        </CardHeader>
-      </Card>
-    </div>
+    <MetricRow>
+      <StatCard label="Balance" value={money(wallet.balanceMicros)} testId="wallet-balance" />
+      <StatCard label="Held for campaigns" value={money(wallet.reservedMicros)} />
+      <StatCard label="Available to send" value={money(wallet.availableMicros)} />
+    </MetricRow>
   );
 }
 
@@ -254,6 +243,7 @@ function Rates({ currency }: { currency: string }) {
 }
 
 function Ledger({ currency }: { currency: string }) {
+  const tz = useTimezone();
   const [type, setType] = useState<WalletEntryType>();
   const ledger = useLedger(type);
   const items = ledger.data?.pages.flatMap((p) => p.items) ?? [];
@@ -330,7 +320,11 @@ function Ledger({ currency }: { currency: string }) {
         {ledger.isPending ? (
           <Skeleton className="h-32 w-full" />
         ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No entries yet.</p>
+          <EmptyState
+            title="No entries yet"
+            description="Top-ups, charges and refunds show up here."
+            compact
+          />
         ) : (
           <Table>
             <TableHeader>
@@ -346,7 +340,7 @@ function Ledger({ currency }: { currency: string }) {
               {items.map((e) => (
                 <TableRow key={e.id}>
                   <TableCell className="whitespace-nowrap text-muted-foreground">
-                    {new Date(e.createdAt).toLocaleString()}
+                    {formatDateTime(e.createdAt, tz)}
                   </TableCell>
                   <TableCell>{ENTRY_LABELS[e.type]}</TableCell>
                   <TableCell className="max-w-64 truncate text-muted-foreground">
@@ -361,7 +355,7 @@ function Ledger({ currency }: { currency: string }) {
                       .join(' · ')}
                   </TableCell>
                   <TableCell
-                    className={`text-right ${e.amountMicros > 0 ? 'text-emerald-700 dark:text-emerald-400' : ''}`}
+                    className={`tnum text-right ${e.amountMicros > 0 ? 'text-success' : ''}`}
                   >
                     {e.amountMicros > 0 ? '+' : ''}
                     {formatMoney(e.amountMicros, currency)}
@@ -396,13 +390,19 @@ function PaymentNotice() {
   const payment = useSearchParams().get('payment');
   if (payment === 'done') {
     return (
-      <p className="rounded-lg border p-3 text-sm">
-        Thanks, your payment is being confirmed. The balance updates by itself.
-      </p>
+      <Alert variant="info">
+        <AlertDescription>
+          Thanks, your payment is being confirmed. The balance updates by itself.
+        </AlertDescription>
+      </Alert>
     );
   }
   if (payment === 'cancelled') {
-    return <p className="rounded-lg border p-3 text-sm">Payment cancelled. Nothing was charged.</p>;
+    return (
+      <Alert>
+        <AlertDescription>Payment cancelled. Nothing was charged.</AlertDescription>
+      </Alert>
+    );
   }
   return null;
 }
@@ -417,17 +417,26 @@ export default function WalletPage() {
 
   if (!canRead) {
     return (
-      <p className="text-sm text-muted-foreground">Only owners and admins can see the wallet.</p>
+      <EmptyState
+        variant="no-permission"
+        title="The wallet is for owners and admins"
+        description="Only owners and admins can see the wallet."
+      />
     );
   }
   return (
     <div className="mx-auto grid max-w-5xl gap-4">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Wallet</h1>
-        {canPay && wallet.data && billing.data && !billing.data.managedBy && (
-          <Button onClick={() => setAddingFunds(true)}>Add funds</Button>
-        )}
-      </div>
+      <PageHeader
+        title="Wallet"
+        description="Prepaid balance for messages and AI. Replies to customers are free and always work."
+        className="mb-0"
+        actions={
+          canPay &&
+          wallet.data &&
+          billing.data &&
+          !billing.data.managedBy && <Button onClick={() => setAddingFunds(true)}>Add funds</Button>
+        }
+      />
       <Suspense>
         <PaymentNotice />
       </Suspense>
@@ -437,7 +446,11 @@ export default function WalletPage() {
       {wallet.isPending ? (
         <Skeleton className="h-24 w-full" />
       ) : wallet.isError || !wallet.data ? (
-        <p className="text-sm text-destructive">Could not load the wallet.</p>
+        <ErrorState
+          error={wallet.error}
+          title="Could not load the wallet"
+          onRetry={() => void wallet.refetch()}
+        />
       ) : (
         <>
           <Summary wallet={wallet.data} />

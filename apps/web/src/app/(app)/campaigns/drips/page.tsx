@@ -326,7 +326,7 @@ export default function DripsPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
+      <div className="mx-auto flex max-w-3xl flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <Link href="/campaigns" className="text-sm text-muted-foreground hover:underline">

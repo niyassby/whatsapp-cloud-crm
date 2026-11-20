@@ -18,6 +18,8 @@ import { toast } from 'sonner';
 import { FormField } from '@/components/form-field';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { UsageMeter } from '@/components/patterns/metrics';
+import { ConfirmDialog } from '@/components/patterns/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -69,10 +71,9 @@ function Current({ summary, canManage }: { summary: BillingSummaryDto; canManage
     }
   };
 
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const cancel = async () => {
-    if (!window.confirm('Cancel your subscription? You keep this plan until the period ends.')) {
-      return;
-    }
+    setConfirmCancel(false);
     setBusy(true);
     try {
       await api('/billing/cancel', { method: 'POST' });
@@ -124,45 +125,37 @@ function Current({ summary, canManage }: { summary: BillingSummaryDto; canManage
               </Button>
             )}
             {!summary.cancelAtPeriodEnd && (
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => void cancel()}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => setConfirmCancel(true)}
+              >
                 Cancel plan
               </Button>
             )}
+            <ConfirmDialog
+              open={confirmCancel}
+              onOpenChange={setConfirmCancel}
+              title="Cancel your plan?"
+              description="You keep this plan until the period ends. After that the workspace moves to the Free plan; nothing is deleted."
+              confirmLabel="Cancel plan"
+              destructive
+              onConfirm={() => void cancel()}
+            />
           </div>
         )}
       </CardHeader>
       <CardContent className="grid gap-4 sm:grid-cols-3">
-        {PLAN_LIMITS.map((limit) => {
-          const used = summary.usage[limit];
-          const max = summary.plan[limit];
-          const percent = max ? Math.min(100, Math.round((used / max) * 100)) : 0;
-          return (
-            <div key={limit} className="flex flex-col gap-1.5">
-              <div className="flex justify-between gap-2 text-sm">
-                <span className="capitalize text-muted-foreground">{PLAN_LIMIT_LABELS[limit]}</span>
-                <span className="tabular-nums" data-testid={`usage-${limit}`}>
-                  {used.toLocaleString()}
-                  {max === null ? '' : ` of ${max.toLocaleString()}`}
-                </span>
-              </div>
-              {max !== null && (
-                <div
-                  className="h-1 overflow-hidden rounded-full bg-muted"
-                  role="progressbar"
-                  aria-valuenow={percent}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={`${PLAN_LIMIT_LABELS[limit]} used`}
-                >
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: `${percent}%` }}
-                  />
-                </div>
-              )}
-            </div>
-          );
-        })}
+        {PLAN_LIMITS.map((limit) => (
+          <UsageMeter
+            key={limit}
+            label={PLAN_LIMIT_LABELS[limit]}
+            used={summary.usage[limit]}
+            limit={summary.plan[limit]}
+            testId={`usage-${limit}`}
+          />
+        ))}
       </CardContent>
     </Card>
   );

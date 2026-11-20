@@ -476,7 +476,8 @@ The brief is `REDESIGN-PROMPT.md` (repo root; its own header says to keep it at 
 - UI-0 (audit and design plan) DONE and approved: `docs/ui/audit.md`, `docs/ui/design-plan.md`, `docs/ui/bundle-before.md`, before screenshots in `docs/ui/screens/ui0-before/`. No product code was changed.
 - UI-1 (foundations) DONE, see "Design system" below. Screens after it: `docs/ui/screens/ui1/light-desktop/`.
 - UI-2 (shell, navigation, auth) DONE, see "App shell" below.
-- UI-3 (inbox, contacts, templates) code DONE, see "Core workspace screens" below.
+- UI-3 (inbox, contacts, templates) DONE, see "Core workspace screens" below.
+- UI-4 (dashboard, campaigns, wallet, billing, flows, integrations) code DONE, see "Growth and automation screens" below.
 - Screenshot harness: `playwright.ui.config.ts` and `e2e/ui/screens.spec.ts`. Run `pnpm db:demo` once, start the API and a **production** web (`pnpm --filter @wacrm/web exec next build` then `next start -p 3000`; `next dev` compiles too slowly on this PC and aborts navigations), then `UI_PHASE=<name> pnpm ui:screens` (add `-g "light desktop"` to run one of the four theme/size combinations, about 6 minutes each). Not part of `pnpm test:e2e`.
 - Rules that already apply to any web change: product name and logo only through one constant (to be created in UI-1), no hard-coded palette colors, statuses through one mapping, `dir="auto"` on message text and names.
 
@@ -522,6 +523,17 @@ The brief is `REDESIGN-PROMPT.md` (repo root; its own header says to keep it at 
 - e2e: the templates spec selects the row with `getByRole('row')` (it was `listitem` before the list became a table).
 - Known gaps: conversation search is client-side only (needs an API query to cover everything); no label filter in the list; no retry button on failed sends (needs an API action); the contact detail page still uses its old card layout and the segments page, import dialog and jobs panel were only retokenized by the global styles; the details panel does not yet show tags, notes or recent campaigns (needs more data in the conversation response); native checkboxes remain in a few settings forms.
 
+## Growth and automation screens (UI-4)
+
+- Dashboard: `PageHeader` + `MetricRow`/`StatCard` (test ids `tile-<label>` kept on the values) + the SVG chart. The chart reads its two series colors from `--chart-1` / `--chart-2` in `globals.css`. They were re-checked with the dataviz validator on the new surfaces: `node <dataviz skill>/scripts/validate_palette.js "#2a78d6,#eb6834" --mode light --surface "#FFFFFF"` and `"#3987e5,#d95926" --mode dark --surface "#141A20"` (also `#F6F8FA` and `#1A222A`): all five checks pass. Re-run it after changing any chart token. Chart containers are `w-full min-w-0 overflow-hidden`: without that the fixed-width SVG ratcheted the page wider than its container.
+- Wallet: `MetricRow` (`wallet-balance` test id kept), `PageHeader`, `EmptyState`/`ErrorState`, ledger dates in the org time zone, credits in `text-success`. Billing: plan limits are `UsageMeter`s (they take a `testId`; unlimited shows "(no limit)" outside the test-id text).
+- Campaigns: list is a `DataTable`; `CampaignStatusBadge` wraps `StatusBadge`; the new-campaign and campaign pages show a `Stepper` (Set up, Review and start, Results) because creating a draft and reviewing it are two pages; the report stat tiles keep `stat-<label>` ids.
+- Flows: list uses `PageHeader`/`EmptyState`, `FlowState` uses `StatusBadge`. Builder step nodes carry a category icon, tint and group name (Message, Question, Logic, Action, Finish) from tokens, so category never depends on color alone; the builder's interactions are unchanged (side panel, "Then" choices, keyboard, simulator).
+- Integrations: `StatusBadge domain="connection"`, `PageHeader`, empty states; the back link on a connection is gone (breadcrumb replaces it).
+- Four native `window.confirm` prompts became `ConfirmDialog`: cancel campaign, cancel plan, disconnect an integration, and discard/remove a flow. Two e2e steps that accepted the native prompt (campaigns, billing) now click the dialog's button. Ten remain in settings and the consoles (UI-5).
+- Pages that had their own `p-6` inside the shell's padding (campaigns, flows) lost it.
+- Not done in UI-4: the campaign list has no progress or cost columns (the list DTO has neither), the live report keeps its card layout, drip sequences and the add-funds dialog only pick up global styles, flow runs and the integration event log are unchanged, the rate-card table shows raw country codes.
+
 ## UI decisions
 
 Add one line per decision: date, decision, reason.
@@ -536,6 +548,7 @@ Add one line per decision: date, decision, reason.
 - 2026-11-20: Settings entry in the sidebar links to `/settings` (the existing redirect) and the settings menu lists "Numbers" for `/settings/whatsapp` and "Plan and billing" for `/settings/billing`. Reason: the redirect keeps working for every role, and the labels follow the design plan.
 - 2026-11-20: The inbox list filter box only filters loaded conversations and says so in its label ("Find in this list"). Reason: the API has no search and backend changes are out of scope; a box that looked complete but missed older conversations would mislead.
 - 2026-11-20: The contacts table keeps its custom grid instead of moving to `DataTable`. Reason: it is virtualized with bulk actions and merge, e2e queries its `role=table`/`row` structure, and the visible result is the same; the templates list, which was not a table at all, did move.
+- 2026-11-20: The campaign wizard keeps its two pages (create draft, then review and start) and shows a `Stepper` across them instead of becoming one multi-step form. Reason: a draft is saved between the steps and e2e drives that flow; a stepper over the real sequence shows where the person is without rewriting it.
 
 ## Troubleshooting
 

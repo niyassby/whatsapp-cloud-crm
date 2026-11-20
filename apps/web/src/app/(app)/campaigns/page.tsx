@@ -1,9 +1,15 @@
 'use client';
 
-import { CAMPAIGN_STATUSES, type CampaignStatus } from '@wacrm/shared';
+import { CAMPAIGN_STATUSES, type CampaignDto, type CampaignStatus } from '@wacrm/shared';
+import { Megaphone } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CampaignStatusBadge } from '@/components/campaigns/campaign-status';
+import { type Column, DataTable } from '@/components/patterns/data-table';
+import { FilterBar, type FilterChip } from '@/components/patterns/filter-bar';
+import { RelativeTime } from '@/components/patterns/money-time';
+import { PageHeader } from '@/components/patterns/page-header';
+import { EmptyState } from '@/components/patterns/states';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -12,51 +18,89 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { CAMPAIGN_STATUS_LABELS, useCampaigns } from '@/lib/campaigns';
 
 const ALL = '__all__';
 
-const dateText = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—');
+const columns: Column<CampaignDto>[] = [
+  {
+    id: 'name',
+    header: 'Campaign',
+    required: true,
+    sortValue: (c) => c.name,
+    cell: (c) => (
+      <Link href={`/campaigns/${c.id}`} className="font-medium hover:underline">
+        {c.name}
+      </Link>
+    ),
+  },
+  {
+    id: 'status',
+    header: 'Status',
+    sortValue: (c) => c.status,
+    cell: (c) => <CampaignStatusBadge status={c.status} />,
+  },
+  {
+    id: 'template',
+    header: 'Template',
+    sortValue: (c) => c.templateName,
+    cell: (c) => c.templateName,
+  },
+  {
+    id: 'number',
+    header: 'Number',
+    cell: (c) => <span className="tnum">{c.phoneDisplay ?? '-'}</span>,
+  },
+  {
+    id: 'starts',
+    header: 'Starts',
+    sortValue: (c) => c.startedAt ?? c.scheduledAt,
+    cell: (c) =>
+      c.startedAt || c.scheduledAt ? (
+        <RelativeTime value={c.startedAt ?? c.scheduledAt} className="text-muted-foreground" />
+      ) : (
+        <span className="text-muted-foreground">-</span>
+      ),
+  },
+];
 
 export default function CampaignsPage() {
   const [status, setStatus] = useState<CampaignStatus | undefined>();
   const campaigns = useCampaigns(status);
-  const rows = campaigns.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = useMemo(() => campaigns.data?.pages.flatMap((p) => p.items) ?? [], [campaigns.data]);
+  const chips: FilterChip[] = status
+    ? [
+        {
+          id: 'status',
+          label: `Status: ${CAMPAIGN_STATUS_LABELS[status]}`,
+          onRemove: () => setStatus(undefined),
+        },
+      ]
+    : [];
 
   return (
-    <div className="mx-auto flex h-full max-w-5xl flex-col gap-4 overflow-y-auto p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-semibold">Campaigns</h1>
-          <p className="text-sm text-muted-foreground">
-            Send an approved template to a segment or a list.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" asChild>
-            <Link href="/campaigns/drips">Drip sequences</Link>
-          </Button>
-          <Button asChild>
-            <Link href="/campaigns/new">New campaign</Link>
-          </Button>
-        </div>
-      </div>
+    <div className="mx-auto h-full max-w-5xl overflow-y-auto">
+      <PageHeader
+        title="Campaigns"
+        description="Send an approved template to a segment or a list. Consent and cost are checked before anything goes out."
+        actions={
+          <>
+            <Button variant="secondary" asChild>
+              <Link href="/campaigns/drips">Drip sequences</Link>
+            </Button>
+            <Button asChild>
+              <Link href="/campaigns/new">New campaign</Link>
+            </Button>
+          </>
+        }
+      />
 
-      <div className="w-48">
+      <FilterBar chips={chips} onClear={() => setStatus(undefined)} className="mb-3">
         <Select
           value={status ?? ALL}
           onValueChange={(v) => setStatus(v === ALL ? undefined : (v as CampaignStatus))}
         >
-          <SelectTrigger aria-label="Filter by status">
+          <SelectTrigger aria-label="Filter by status" className="w-48">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -68,56 +112,38 @@ export default function CampaignsPage() {
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </FilterBar>
 
-      {campaigns.isPending ? (
-        <Skeleton className="h-40 w-full" />
-      ) : rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {status ? 'No campaigns with this status.' : 'No campaigns yet. Create your first one.'}
-        </p>
-      ) : (
-        <div className="rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Template</TableHead>
-                <TableHead>Number</TableHead>
-                <TableHead>Starts</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell className="font-medium">
-                    <Link href={`/campaigns/${c.id}`} className="hover:underline">
-                      {c.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <CampaignStatusBadge status={c.status} />
-                  </TableCell>
-                  <TableCell>{c.templateName}</TableCell>
-                  <TableCell>{c.phoneDisplay ?? '—'}</TableCell>
-                  <TableCell>{dateText(c.startedAt ?? c.scheduledAt)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-      {campaigns.hasNextPage && (
-        <Button
-          variant="outline"
-          className="self-center"
-          disabled={campaigns.isFetchingNextPage}
-          onClick={() => void campaigns.fetchNextPage()}
-        >
-          Load more
-        </Button>
-      )}
+      <DataTable
+        caption="Campaigns"
+        columns={columns}
+        rows={rows}
+        rowKey={(c) => c.id}
+        loading={campaigns.isPending}
+        error={campaigns.isError ? campaigns.error : undefined}
+        onRetry={() => void campaigns.refetch()}
+        hasMore={campaigns.hasNextPage}
+        loadingMore={campaigns.isFetchingNextPage}
+        onLoadMore={() => void campaigns.fetchNextPage()}
+        height={640}
+        empty={
+          status ? (
+            <EmptyState variant="filtered" onClearFilters={() => setStatus(undefined)} compact />
+          ) : (
+            <EmptyState
+              icon={Megaphone}
+              title="No campaigns yet"
+              description="Create your first one: pick a template and who should get it."
+              action={
+                <Button size="sm" asChild>
+                  <Link href="/campaigns/new">New campaign</Link>
+                </Button>
+              }
+              compact
+            />
+          )
+        }
+      />
     </div>
   );
 }

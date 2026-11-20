@@ -95,8 +95,8 @@ test('paying for a plan upgrades it, once, and it can then change and cancel', a
   await expect(owner.getByTestId('current-plan')).toHaveText('Starter');
   await expect(owner).not.toHaveURL(/fake-checkout|\/pay\//);
 
-  owner.once('dialog', (dialog) => void dialog.accept());
   await owner.getByRole('button', { name: 'Cancel plan' }).click();
+  await owner.getByRole('dialog').getByRole('button', { name: 'Cancel plan' }).click();
   await expect(owner.getByText(/Cancelled. You keep this plan until/)).toBeVisible();
 
   await owner.getByRole('button', { name: 'Payment method' }).click();

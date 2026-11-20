@@ -94,7 +94,7 @@ export function VolumeChart({ points }: { points: VolumePoint[] }) {
   };
 
   return (
-    <div className="flex flex-col gap-3 [--series-1:#2a78d6] [--series-2:#eb6834] dark:[--series-1:#3987e5] dark:[--series-2:#d95926]">
+    <div className="flex flex-col gap-3 [--series-1:var(--chart-1)] [--series-2:var(--chart-2)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ul className="flex gap-4 text-sm" aria-label="Legend">
           {SERIES.map((s) => (
@@ -141,7 +141,7 @@ export function VolumeChart({ points }: { points: VolumePoint[] }) {
       ) : (
         <div
           ref={ref}
-          className="relative outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative w-full min-w-0 overflow-hidden outline-none"
           tabIndex={0}
           role="img"
           aria-label={`Messages per day. ${points.reduce((n, p) => n + p.inbound, 0)} received and ${points.reduce((n, p) => n + p.outbound, 0)} sent. Use the arrow keys to read each day, or view as a table.`}

@@ -2,11 +2,14 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import type { FlowDto } from '@wacrm/shared';
+import { Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { FlowState } from '@/components/flows/flow-state';
+import { PageHeader } from '@/components/patterns/page-header';
+import { EmptyState } from '@/components/patterns/states';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -115,7 +118,7 @@ function ImportFlow() {
           if (f) void read(f);
         }}
       />
-      <Button variant="outline" onClick={() => input.current?.click()}>
+      <Button variant="secondary" onClick={() => input.current?.click()}>
         Import
       </Button>
     </>
@@ -127,20 +130,18 @@ export default function FlowsPage() {
   const [creating, setCreating] = useState(false);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Flows</h1>
-          <p className="text-sm text-muted-foreground">
-            Chatbots that answer, ask, branch and hand over, started by a keyword, a new contact, a
-            tag and more.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <ImportFlow />
-          <Button onClick={() => setCreating(true)}>New flow</Button>
-        </div>
-      </div>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <PageHeader
+        title="Flows"
+        description="Chatbots that answer, ask, branch and hand over, started by a keyword, a new contact, a tag and more."
+        className="mb-0"
+        actions={
+          <>
+            <ImportFlow />
+            <Button onClick={() => setCreating(true)}>New flow</Button>
+          </>
+        }
+      />
 
       <Card>
         <CardHeader>
@@ -154,9 +155,13 @@ export default function FlowsPage() {
           {flows.isPending ? (
             <Skeleton className="h-24 w-full" />
           ) : !flows.data?.length ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              No flows yet. Create one to automate a conversation.
-            </p>
+            <EmptyState
+              icon={Workflow}
+              title="No flows yet"
+              description="Create one to automate a conversation."
+              action={<Button onClick={() => setCreating(true)}>New flow</Button>}
+              compact
+            />
           ) : (
             <Table>
               <TableHeader>

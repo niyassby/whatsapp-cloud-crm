@@ -11,6 +11,7 @@ import { FlowBuilder, type SaveState } from '@/components/flows/builder/flow-bui
 import { FlowRuns, FlowVersions } from '@/components/flows/flow-runs';
 import { FlowState } from '@/components/flows/flow-state';
 import { Badge } from '@/components/ui/badge';
+import { ConfirmDialog } from '@/components/patterns/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -124,6 +125,7 @@ export default function FlowPage() {
   const [publishIssues, setPublishIssues] = useState<FlowIssue[] | null>(null);
   const [json, setJson] = useState(false);
   const [builderKey, setBuilderKey] = useState(0);
+  const [confirming, setConfirming] = useState<null | 'discard' | 'remove'>(null);
   const flush = useRef<() => Promise<boolean>>(async () => true);
   const registerFlush = useCallback((fn: () => Promise<boolean>) => {
     flush.current = fn;
@@ -236,14 +238,7 @@ export default function FlowPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {f.publishedVersion && f.hasUnpublishedChanges && (
-                <DropdownMenuItem
-                  onSelect={() =>
-                    void run(async () => {
-                      if (!window.confirm('Discard the changes since the last publish?')) return;
-                      refresh(await api<FlowDto>(`/flows/${id}/revert`, { method: 'POST' }), true);
-                    })
-                  }
-                >
+                <DropdownMenuItem onSelect={() => setConfirming('discard')}>
                   Discard unpublished changes
                 </DropdownMenuItem>
               )}
@@ -283,25 +278,37 @@ export default function FlowPage() {
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="text-destructive"
-                onSelect={() =>
-                  void run(async () => {
-                    if (
-                      !window.confirm(
-                        'Remove this flow? Runs under way are stopped. Their history stays.',
-                      )
-                    ) {
-                      return;
-                    }
-                    await api(`/flows/${id}`, { method: 'DELETE' });
-                    await queryClient.invalidateQueries({ queryKey: flowKeys.all });
-                    router.push('/flows');
-                  })
-                }
+                onSelect={() => setConfirming('remove')}
               >
                 Remove flow
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <ConfirmDialog
+            open={confirming !== null}
+            onOpenChange={(open) => !open && setConfirming(null)}
+            title={confirming === 'remove' ? 'Remove this flow?' : 'Discard unpublished changes?'}
+            description={
+              confirming === 'remove'
+                ? 'Runs under way are stopped. Their history stays.'
+                : 'The draft goes back to what was last published. This cannot be undone.'
+            }
+            confirmLabel={confirming === 'remove' ? 'Remove flow' : 'Discard changes'}
+            destructive
+            loading={busy}
+            onConfirm={() =>
+              void run(async () => {
+                if (confirming === 'remove') {
+                  await api(`/flows/${id}`, { method: 'DELETE' });
+                  await queryClient.invalidateQueries({ queryKey: flowKeys.all });
+                  router.push('/flows');
+                } else {
+                  refresh(await api<FlowDto>(`/flows/${id}/revert`, { method: 'POST' }), true);
+                }
+                setConfirming(null);
+              })
+            }
+          />
         </div>
       </div>
 
