@@ -92,7 +92,7 @@ export function TemplateDialog({
             No approved templates yet. Create one under Templates.
           </p>
         ) : !selected ? (
-          <ul className="grid max-h-72 gap-1 overflow-y-auto">
+          <ul tabIndex={0} aria-label="Templates" className="grid max-h-72 gap-1 overflow-y-auto">
             {templates.data.map((t) => {
               const consentBlocked =
                 isMarketingCategory(t.category) && !canReceiveMarketing(optInStatus);

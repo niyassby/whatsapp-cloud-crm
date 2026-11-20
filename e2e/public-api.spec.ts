@@ -208,11 +208,11 @@ test('a failure retries, shows in the log, and can be replayed', async () => {
 
 test('revoking a key stops the script at once', async () => {
   await owner.goto('/settings/api-keys');
-  owner.once('dialog', (dialog) => void dialog.accept());
   await owner
     .getByRole('row', { name: /Order system/ })
     .getByRole('button', { name: 'Revoke' })
     .click();
+  await owner.getByRole('dialog').getByRole('button', { name: 'Revoke' }).click();
   await expect(owner.getByRole('row', { name: /Order system/ })).toContainText('Revoked');
   expect((await v1('/templates')).status).toBe(401);
 });

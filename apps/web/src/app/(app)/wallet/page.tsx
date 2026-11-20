@@ -216,7 +216,12 @@ function Rates({ currency }: { currency: string }) {
           to customers are free.
         </CardDescription>
       </CardHeader>
-      <CardContent className="max-h-72 overflow-y-auto">
+      <CardContent
+        className="max-h-72 overflow-y-auto"
+        tabIndex={0}
+        role="region"
+        aria-label="Prices by country and category"
+      >
         <Table>
           <TableHeader>
             <TableRow>

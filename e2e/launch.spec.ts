@@ -37,8 +37,8 @@ test.afterAll(async () => {
     const disconnect = page.getByRole('button', { name: `Disconnect ${PHONE_ID}` });
     // The list loads after the page: wait for the button rather than checking once.
     await expect(disconnect).toBeVisible();
-    page.once('dialog', (d) => void d.accept());
     await disconnect.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
     await expect(disconnect).toHaveCount(0);
   }
   await page?.context().close();

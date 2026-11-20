@@ -68,7 +68,12 @@ export function HourChart({ hours }: { hours: { hour: number; inbound: number }[
         </Button>
       </div>
       {asTable ? (
-        <div className="max-h-72 overflow-y-auto rounded-lg border">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Messages by hour, as a table"
+          className="max-h-72 overflow-y-auto rounded-lg border"
+        >
           <Table>
             <TableHeader>
               <TableRow>

@@ -72,9 +72,14 @@ export function UserMenu({ me, onShortcuts }: { me: MeResponse; onShortcuts?: ()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="rounded-full"
+          aria-label={`Account menu, ${initials(me.user.name)}`}
+        >
           <Avatar className="size-8">
-            <AvatarFallback>{initials(me.user.name)}</AvatarFallback>
+            <AvatarFallback aria-hidden>{initials(me.user.name)}</AvatarFallback>
           </Avatar>
         </Button>
       </DropdownMenuTrigger>

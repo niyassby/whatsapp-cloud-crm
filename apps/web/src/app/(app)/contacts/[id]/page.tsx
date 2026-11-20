@@ -488,7 +488,11 @@ function ThreadHistory({ conversation }: { conversation: ContactConversationDto 
         </Button>
       )}
       {history.isPending && <Skeleton className="h-16 w-full" />}
-      <ul className="grid max-h-96 gap-1.5 overflow-y-auto text-sm">
+      <ul
+        tabIndex={0}
+        aria-label="Messages in this conversation"
+        className="grid max-h-96 gap-1.5 overflow-y-auto text-sm"
+      >
         {items.map((m) => (
           <li
             key={m.id}

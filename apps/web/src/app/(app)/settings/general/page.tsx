@@ -7,15 +7,8 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { FormField } from '@/components/form-field';
-import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { FormSection, Section } from '@/components/patterns/forms';
+import { ErrorState } from '@/components/patterns/states';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { handleApiError } from '@/lib/forms';
@@ -42,20 +35,27 @@ export default function GeneralSettingsPage() {
     }
   });
 
+  if (org.isError) {
+    return <ErrorState error={org.error} onRetry={() => void org.refetch()} compact />;
+  }
   if (!org.data) return <Skeleton className="h-56 w-full" />;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Workspace</CardTitle>
-        <CardDescription>
-          {canEdit
-            ? 'Name and timezone used across the workspace.'
-            : 'Only owners and admins can change these.'}
-        </CardDescription>
-      </CardHeader>
-      <form onSubmit={onSubmit} noValidate>
-        <CardContent className="grid gap-4 sm:max-w-md">
+    <Section
+      title="Workspace"
+      description={
+        canEdit
+          ? 'Name and timezone used across the workspace.'
+          : 'Only owners and admins can change these.'
+      }
+    >
+      <FormSection
+        dirty={canEdit && form.formState.isDirty}
+        saving={form.formState.isSubmitting}
+        onSave={() => void onSubmit()}
+        onDiscard={() => form.reset()}
+      >
+        <div className="grid gap-4 sm:max-w-md">
           <FormField
             label="Workspace name"
             disabled={!canEdit}
@@ -70,15 +70,8 @@ export default function GeneralSettingsPage() {
             {...form.register('timezone')}
           />
           <FormField label="Workspace ID" value={org.data.id} readOnly disabled />
-        </CardContent>
-        {canEdit && (
-          <CardFooter className="mt-6">
-            <Button type="submit" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
-              Save changes
-            </Button>
-          </CardFooter>
-        )}
-      </form>
-    </Card>
+        </div>
+      </FormSection>
+    </Section>
   );
 }

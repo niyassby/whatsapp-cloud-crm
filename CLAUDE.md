@@ -477,7 +477,8 @@ The brief is `REDESIGN-PROMPT.md` (repo root; its own header says to keep it at 
 - UI-1 (foundations) DONE, see "Design system" below. Screens after it: `docs/ui/screens/ui1/light-desktop/`.
 - UI-2 (shell, navigation, auth) DONE, see "App shell" below.
 - UI-3 (inbox, contacts, templates) DONE, see "Core workspace screens" below.
-- UI-4 (dashboard, campaigns, wallet, billing, flows, integrations) code DONE, see "Growth and automation screens" below.
+- UI-4 (dashboard, campaigns, wallet, billing, flows, integrations) DONE, see "Growth and automation screens" below.
+- UI-5 (settings, polish, responsive, accessibility) code DONE, see "Polish and accessibility (UI-5)" below. Results, with before/after screenshots and the bundle comparison: `docs/ui/results.md`.
 - Screenshot harness: `playwright.ui.config.ts` and `e2e/ui/screens.spec.ts`. Run `pnpm db:demo` once, start the API and a **production** web (`pnpm --filter @wacrm/web exec next build` then `next start -p 3000`; `next dev` compiles too slowly on this PC and aborts navigations), then `UI_PHASE=<name> pnpm ui:screens` (add `-g "light desktop"` to run one of the four theme/size combinations, about 6 minutes each). Not part of `pnpm test:e2e`.
 - Rules that already apply to any web change: product name and logo only through one constant (to be created in UI-1), no hard-coded palette colors, statuses through one mapping, `dir="auto"` on message text and names.
 
@@ -534,6 +535,15 @@ The brief is `REDESIGN-PROMPT.md` (repo root; its own header says to keep it at 
 - Pages that had their own `p-6` inside the shell's padding (campaigns, flows) lost it.
 - Not done in UI-4: the campaign list has no progress or cost columns (the list DTO has neither), the live report keeps its card layout, drip sequences and the add-funds dialog only pick up global styles, flow runs and the integration event log are unchanged, the rate-card table shows raw country codes.
 
+## Polish and accessibility (UI-5)
+
+- Confirmations: `components/patterns/confirm-provider.tsx` (`ConfirmProvider` in `Providers`, `useConfirm()`): `if (!(await confirm({ title, description, confirmLabel, destructive }))) return;`. No `window.confirm` is left in the app. Use it for every destructive action; the dialog's button carries the action's own name, and an e2e step clicks it with `page.getByRole('dialog').getByRole('button', { name })`.
+- Accessibility: `e2e/a11y.spec.ts` (in the default suite) runs axe (WCAG 2.0 to 2.2, A and AA) over 12 workspace pages and 3 public pages in both themes and fails on serious or critical findings. `node e2e/ui/axe-audit.mjs` runs the same over 21 pages against a running stack and prints the elements. Rules found and fixed: a control's accessible name must contain its visible text (WCAG 2.5.3: the org switcher, the account button, the search button), `<dl>` groups may contain only `dt` and `dd`, `FormField` always has an id so its label works, and small text on the selected-nav tint needs `muted-foreground`, not `subtle-foreground`.
+- Responsive: `node e2e/ui/overflow-audit.mjs` checks that no page scrolls sideways at 360, 768, 1024 and 1440 px (wide tables scroll in their own container). All 29 routes pass as the demo owner. Fixed-width children (charts) need `min-w-0 overflow-hidden` on their container.
+- Settings: General uses `FormSection` (sticky save bar, warning on closing the tab with unsaved changes). The other settings pages are lists, dialogs or several independent forms with their own save buttons and were not merged into one form: they are restyled by the tokens and use `ConfirmDialog`.
+- The dev gallery is dead code in production: `app/dev/gallery/page.tsx` only imports the gallery when `NODE_ENV !== 'production'`, so the chunk is not emitted (checked: not found in `.next/static`).
+- Left as is, on purpose: `/partner` and `/admin` keep their own console shell and layout (tokens and shared dialogs apply); the contacts table keeps its custom grid; the old `Table` component is still used in 20 files rather than `DataTable`; `packages/ui` is still an empty stub.
+
 ## UI decisions
 
 Add one line per decision: date, decision, reason.
@@ -549,6 +559,8 @@ Add one line per decision: date, decision, reason.
 - 2026-11-20: The inbox list filter box only filters loaded conversations and says so in its label ("Find in this list"). Reason: the API has no search and backend changes are out of scope; a box that looked complete but missed older conversations would mislead.
 - 2026-11-20: The contacts table keeps its custom grid instead of moving to `DataTable`. Reason: it is virtualized with bulk actions and merge, e2e queries its `role=table`/`row` structure, and the visible result is the same; the templates list, which was not a table at all, did move.
 - 2026-11-20: The campaign wizard keeps its two pages (create draft, then review and start) and shows a `Stepper` across them instead of becoming one multi-step form. Reason: a draft is saved between the steps and e2e drives that flow; a stepper over the real sequence shows where the person is without rewriting it.
+- 2026-11-20: One global `ConfirmProvider` instead of a dialog rendered by each page. Reason: ten call sites were one-line `window.confirm` checks inside handlers, and a promise-returning `confirm()` keeps each of them a one-line change.
+- 2026-11-20: Accessibility is checked with axe in the default e2e suite and fails the build on serious or critical findings only. Reason: those are the failures that block people; moderate and minor findings are reported by the command-line audit but are not gating.
 
 ## Troubleshooting
 

@@ -92,7 +92,11 @@ function EventRow({ event }: { event: IntegrationEventDto }) {
       {open && (
         <TableRow>
           <TableCell colSpan={5}>
-            <pre className="max-h-64 overflow-auto rounded bg-muted p-2 text-xs">
+            <pre
+              tabIndex={0}
+              aria-label="Event details"
+              className="max-h-64 overflow-auto rounded bg-muted p-2 text-xs"
+            >
               {JSON.stringify({ payload: event.payload, result: event.result }, null, 2)}
             </pre>
           </TableCell>

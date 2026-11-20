@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useId } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -10,7 +10,8 @@ interface FormFieldProps extends ComponentProps<typeof Input> {
 
 /** Label + input + inline error, wired for screen readers. */
 export function FormField({ label, error, hint, id, ...props }: FormFieldProps) {
-  const fieldId = id ?? props.name;
+  const generatedId = useId();
+  const fieldId = id ?? props.name ?? generatedId;
   const describedBy = error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined;
   return (
     <div className="grid gap-1.5">

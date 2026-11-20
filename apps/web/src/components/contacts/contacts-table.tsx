@@ -344,24 +344,29 @@ export function ContactsTable() {
             <span role="columnheader">Active</span>
           </div>
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-            {query.isPending ? (
-              <div className="grid gap-2 p-3">
-                <Skeleton className="h-8 w-full" />
-                <Skeleton className="h-8 w-full" />
-                <Skeleton className="h-8 w-full" />
+            {query.isPending || query.isError || items.length === 0 ? (
+              // Not data rows, but ARIA still wants the table to contain a row.
+              <div role="row">
+                <div role="cell">
+                  {query.isPending ? (
+                    <div className="grid gap-2 p-3">
+                      <Skeleton className="h-8 w-full" />
+                      <Skeleton className="h-8 w-full" />
+                      <Skeleton className="h-8 w-full" />
+                    </div>
+                  ) : query.isError ? (
+                    <ErrorState error={query.error} onRetry={() => void query.refetch()} compact />
+                  ) : filtersActive ? (
+                    <EmptyState variant="filtered" onClearFilters={clearFilters} compact />
+                  ) : (
+                    <EmptyState
+                      title="No contacts yet"
+                      description="Add one, import a CSV, or wait for a customer to message you."
+                      compact
+                    />
+                  )}
+                </div>
               </div>
-            ) : query.isError ? (
-              <ErrorState error={query.error} onRetry={() => void query.refetch()} compact />
-            ) : items.length === 0 ? (
-              filtersActive ? (
-                <EmptyState variant="filtered" onClearFilters={clearFilters} compact />
-              ) : (
-                <EmptyState
-                  title="No contacts yet"
-                  description="Add one, import a CSV, or wait for a customer to message you."
-                  compact
-                />
-              )
             ) : (
               <div
                 className="relative"

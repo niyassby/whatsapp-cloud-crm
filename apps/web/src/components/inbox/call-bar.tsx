@@ -34,7 +34,7 @@ export function CallBar() {
         <div
           role="alert"
           data-testid="incoming-call"
-          className="flex flex-wrap items-center gap-3 border-b bg-emerald-50 px-4 py-2 text-sm text-emerald-950 dark:bg-emerald-950 dark:text-emerald-50"
+          className="flex flex-wrap items-center gap-3 border-b bg-success-subtle px-4 py-2 text-sm text-success"
         >
           <Phone className="size-4 animate-pulse" aria-hidden />
           <span>
@@ -59,7 +59,7 @@ export function CallBar() {
         <div
           role="status"
           data-testid="active-call"
-          className="flex items-center gap-3 border-b bg-sky-50 px-4 py-2 text-sm text-sky-950 dark:bg-sky-950 dark:text-sky-50"
+          className="flex items-center gap-3 border-b bg-info-subtle px-4 py-2 text-sm text-info"
         >
           <Phone className="size-4" aria-hidden />
           <span>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useConfirm } from '@/components/patterns/confirm-provider';
 import {
   CHANNEL_LABELS,
   type ChannelDto,
@@ -147,12 +148,19 @@ function WebchatEditor({ channel, onDone }: { channel: ChannelDto; onDone: () =>
 }
 
 function ChannelCard({ channel }: { channel: ChannelDto }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const live = channel.status === 'active';
 
   const disconnect = async () => {
-    if (!window.confirm(`Disconnect ${channel.name}? Its conversations stay in the inbox.`)) return;
+    const ok = await confirm({
+      title: `Disconnect ${channel.name}?`,
+      description: 'Its conversations stay in the inbox.',
+      confirmLabel: 'Disconnect',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await api(`/channels/${channel.id}`, { method: 'DELETE' });
       await queryClient.invalidateQueries({ queryKey: ['channels'] });

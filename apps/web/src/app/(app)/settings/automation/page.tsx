@@ -1,6 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { useConfirm } from '@/components/patterns/confirm-provider';
 import {
   ASSIGNMENT_STRATEGIES,
   type AssignmentRuleDto,
@@ -441,12 +442,19 @@ function AutoReplyDialog({
 }
 
 function AutoReplies() {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const rules = useAutoReplies();
   const [editing, setEditing] = useState<AutoReplyRuleDto | null | 'new'>(null);
 
   const remove = async (rule: AutoReplyRuleDto) => {
-    if (!window.confirm(`Delete "${rule.name}"?`)) return;
+    const ok = await confirm({
+      title: `Delete "${rule.name}"?`,
+      description: 'Customers will no longer get this automatic reply.',
+      confirmLabel: 'Delete rule',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await api(`/automation/auto-replies/${rule.id}`, { method: 'DELETE' });
       await queryClient.invalidateQueries({ queryKey: automationKeys.autoReplies });
@@ -660,13 +668,20 @@ function AssignmentRuleDialog({
 }
 
 function Assignment() {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const rules = useAssignmentRules();
   const members = useMembers();
   const [editing, setEditing] = useState<AssignmentRuleDto | null | 'new'>(null);
 
   const remove = async (rule: AssignmentRuleDto) => {
-    if (!window.confirm(`Delete "${rule.name}"?`)) return;
+    const ok = await confirm({
+      title: `Delete "${rule.name}"?`,
+      description: 'New conversations will no longer be assigned by this rule.',
+      confirmLabel: 'Delete rule',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await api(`/automation/assignment-rules/${rule.id}`, { method: 'DELETE' });
       await queryClient.invalidateQueries({ queryKey: automationKeys.assignmentRules });

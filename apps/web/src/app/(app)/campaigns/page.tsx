@@ -84,14 +84,9 @@ export default function CampaignsPage() {
         title="Campaigns"
         description="Send an approved template to a segment or a list. Consent and cost are checked before anything goes out."
         actions={
-          <>
-            <Button variant="secondary" asChild>
-              <Link href="/campaigns/drips">Drip sequences</Link>
-            </Button>
-            <Button asChild>
-              <Link href="/campaigns/new">New campaign</Link>
-            </Button>
-          </>
+          <Button asChild>
+            <Link href="/campaigns/new">New campaign</Link>
+          </Button>
         }
       />
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { useConfirm } from '@/components/patterns/confirm-provider';
 import {
   type CreatedWebhookEndpointDto,
   Permission,
@@ -239,6 +240,7 @@ function Endpoint({
   endpoint: WebhookEndpointDto;
   onSecret: (secret: string) => void;
 }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [showLog, setShowLog] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -311,12 +313,14 @@ function Endpoint({
             variant="ghost"
             size="sm"
             disabled={busy}
-            onClick={() => {
-              if (
-                !window.confirm('Replace the signing secret? The old one stops working at once.')
-              ) {
-                return;
-              }
+            onClick={async () => {
+              const ok = await confirm({
+                title: 'Replace the signing secret?',
+                description: 'The old one stops working at once.',
+                confirmLabel: 'Replace secret',
+                destructive: true,
+              });
+              if (!ok) return;
               void run(async () => {
                 const res = await api<CreatedWebhookEndpointDto>(`${base}/rotate-secret`, {
                   method: 'POST',
@@ -331,8 +335,14 @@ function Endpoint({
             variant="ghost"
             size="sm"
             disabled={busy}
-            onClick={() => {
-              if (!window.confirm('Delete this endpoint and its delivery log?')) return;
+            onClick={async () => {
+              const ok = await confirm({
+                title: 'Delete this endpoint?',
+                description: 'Its delivery log is deleted too.',
+                confirmLabel: 'Delete endpoint',
+                destructive: true,
+              });
+              if (!ok) return;
               void run(async () => {
                 await api(base, { method: 'DELETE' });
               });

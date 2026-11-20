@@ -41,7 +41,7 @@ export function OrgSwitcher({ me }: { me: MeResponse }) {
           <Button
             variant="ghost"
             className="w-full justify-between gap-2 px-2.5"
-            aria-label="Switch workspace"
+            aria-label={`Switch workspace, ${me.currentOrg?.name ?? 'No workspace'}`}
           >
             <span className="truncate text-sm font-medium">
               {me.currentOrg?.name ?? 'No workspace'}

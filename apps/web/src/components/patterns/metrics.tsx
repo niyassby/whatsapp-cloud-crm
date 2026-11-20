@@ -25,7 +25,7 @@ export function StatCard({
       <dd data-testid={testId} className="tnum mt-1 truncate text-xl font-semibold">
         {value}
       </dd>
-      {hint && <p className="mt-0.5 text-xs text-subtle-foreground">{hint}</p>}
+      {hint && <dd className="mt-0.5 text-xs text-subtle-foreground">{hint}</dd>}
     </div>
   );
 }

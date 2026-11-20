@@ -1,6 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { useConfirm } from '@/components/patterns/confirm-provider';
 import type { PhoneNumberDto } from '@wacrm/shared';
 import { RefreshCw, Unplug } from 'lucide-react';
 import { useState } from 'react';
@@ -33,9 +34,9 @@ const STATUS: Record<
 };
 
 const QUALITY: Record<string, string> = {
-  GREEN: 'text-emerald-600 dark:text-emerald-400',
-  YELLOW: 'text-amber-600 dark:text-amber-400',
-  RED: 'text-red-600 dark:text-red-400',
+  GREEN: 'text-success',
+  YELLOW: 'text-warning',
+  RED: 'text-danger',
 };
 
 /** "TIER_2K" -> "2K / day". Unknown or missing values are shown as they come. */
@@ -46,6 +47,7 @@ function tierLabel(tier: string | null): string {
 }
 
 export function PhoneNumbersCard() {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const numbers = usePhoneNumbers();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -64,11 +66,15 @@ export function PhoneNumbersCard() {
     }
   };
 
-  const disconnect = (phone: PhoneNumberDto) => {
+  const disconnect = async (phone: PhoneNumberDto) => {
     const name = phone.displayPhoneNumber ?? phone.phoneNumberId;
-    const ok = window.confirm(
-      `Disconnect ${name}? New messages to this number will stop arriving here. Existing conversations are kept.`,
-    );
+    const ok = await confirm({
+      title: `Disconnect ${name}?`,
+      description:
+        'New messages to this number will stop arriving here. Existing conversations are kept.',
+      confirmLabel: 'Disconnect',
+      destructive: true,
+    });
     if (!ok) return;
     void run(
       phone,

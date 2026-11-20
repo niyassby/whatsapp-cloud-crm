@@ -99,7 +99,7 @@ function WalletBalance() {
     <span
       className={cn(
         'ml-auto text-xs',
-        wallet.data.lowBalance ? 'font-medium text-danger' : 'text-subtle-foreground',
+        wallet.data.lowBalance ? 'font-medium text-danger' : 'text-muted-foreground',
       )}
     >
       <Money micros={wallet.data.availableMicros} currency={wallet.data.currency} />
@@ -162,7 +162,6 @@ export function Sidebar({
             onNavigate?.();
             onOpenPalette();
           }}
-          aria-label="Search or jump to"
           className={cn(
             'flex h-8 w-full items-center gap-2 rounded-md border border-input bg-surface px-2.5 text-sm text-subtle-foreground hover:bg-hover pointer-coarse:h-10',
             collapsed && 'justify-center px-0',
@@ -171,7 +170,7 @@ export function Sidebar({
           <Search className="size-4 shrink-0" aria-hidden />
           {!collapsed && (
             <>
-              <span className="flex-1 text-left">Search</span>
+              <span className="flex-1 text-left">Quick search</span>
               <KeyboardShortcutHint keys={['Ctrl', 'K']} />
             </>
           )}

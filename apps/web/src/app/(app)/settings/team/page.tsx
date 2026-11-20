@@ -1,6 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { useConfirm } from '@/components/patterns/confirm-provider';
 import { canManageRole, type MemberDto, Permission, type Role, ROLES } from '@wacrm/shared';
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -30,6 +31,7 @@ import { handleApiError } from '@/lib/forms';
 import { queryKeys, useCan, useMe, useMembers } from '@/lib/queries';
 
 export default function TeamPage() {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const { data: me } = useMe();
   const members = useMembers();
@@ -50,8 +52,13 @@ export default function TeamPage() {
   };
 
   const remove = async (member: MemberDto) => {
-    if (!window.confirm(`Remove ${member.name} from this workspace? They lose access immediately.`))
-      return;
+    const ok = await confirm({
+      title: `Remove ${member.name} from this workspace?`,
+      description: 'They lose access immediately.',
+      confirmLabel: 'Remove member',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await api(`/team/members/${member.id}`, { method: 'DELETE' });
       toast.success(`${member.name} was removed`);

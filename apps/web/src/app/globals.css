@@ -202,6 +202,11 @@
     unicode-bidi: plaintext;
     overflow-wrap: anywhere;
   }
+  /* Native checkboxes and radios (a few forms still use them) follow the brand color. */
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--primary);
+  }
   ::selection {
     background: var(--accent-subtle);
     color: var(--foreground);

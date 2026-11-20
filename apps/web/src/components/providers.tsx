@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import { type ReactNode, useState } from 'react';
+import { ConfirmProvider } from '@/components/patterns/confirm-provider';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ApiError } from '@/lib/api';
 
@@ -28,7 +29,9 @@ export function Providers({ children, nonce }: { children: ReactNode; nonce?: st
       nonce={nonce}
     >
       <QueryClientProvider client={client}>
-        <TooltipProvider>{children}</TooltipProvider>
+        <TooltipProvider>
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );

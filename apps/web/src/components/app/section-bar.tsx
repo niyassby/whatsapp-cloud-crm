@@ -20,7 +20,11 @@ export function Breadcrumbs() {
               i < crumbs.length - 1 && 'max-sm:hidden',
             )}
           >
-            {i > 0 && <span aria-hidden>/</span>}
+            {i > 0 && (
+              <span aria-hidden className="max-sm:hidden">
+                /
+              </span>
+            )}
             {c.href ? (
               <Link href={c.href} className="truncate hover:text-foreground hover:underline">
                 {c.label}

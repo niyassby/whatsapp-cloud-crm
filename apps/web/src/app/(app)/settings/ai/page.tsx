@@ -1,6 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { useConfirm } from '@/components/patterns/confirm-provider';
 import {
   type AiSettingsDto,
   formatMoney,
@@ -174,6 +175,7 @@ const STATUS: Record<
 };
 
 function KnowledgeBase({ available }: { available: boolean }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const docs = useKnowledgeDocuments();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -329,9 +331,14 @@ function KnowledgeBase({ available }: { available: boolean }) {
                 size="icon"
                 aria-label={`Delete ${d.title}`}
                 disabled={busy}
-                onClick={() => {
-                  if (!window.confirm(`Delete "${d.title}"? The assistant stops using it at once.`))
-                    return;
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `Delete "${d.title}"?`,
+                    description: 'The assistant stops using it at once.',
+                    confirmLabel: 'Delete document',
+                    destructive: true,
+                  });
+                  if (!ok) return;
                   void run(() => api(`/ai/knowledge/${d.id}`, { method: 'DELETE' }), 'Deleted');
                 }}
               >

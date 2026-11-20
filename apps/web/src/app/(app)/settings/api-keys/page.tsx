@@ -1,6 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { useConfirm } from '@/components/patterns/confirm-provider';
 import {
   API_SCOPE_LABELS,
   API_SCOPES,
@@ -125,6 +126,7 @@ function NewKey({
 }
 
 export default function ApiKeysPage() {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const canManage = useCan(Permission.API_KEYS_MANAGE);
   const keys = useApiKeys();
@@ -138,9 +140,13 @@ export default function ApiKeysPage() {
   }
 
   const revoke = async (key: ApiKeyDto) => {
-    if (!window.confirm(`Revoke "${key.name}"? Anything using it stops working straight away.`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: `Revoke "${key.name}"?`,
+      description: 'Anything using it stops working straight away.',
+      confirmLabel: 'Revoke',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await api(`/api-keys/${key.id}`, { method: 'DELETE' });
       await queryClient.invalidateQueries({ queryKey: developerKeys.apiKeys });

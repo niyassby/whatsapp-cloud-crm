@@ -112,7 +112,11 @@ export function ProductsDialog({
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
-            <ul className="flex max-h-64 flex-col divide-y overflow-y-auto rounded-md border">
+            <ul
+              tabIndex={0}
+              aria-label="Products"
+              className="flex max-h-64 flex-col divide-y overflow-y-auto rounded-md border"
+            >
               {products.map((p) => (
                 <li key={p.retailerId}>
                   <label className="flex items-center gap-3 px-3 py-2 text-sm">

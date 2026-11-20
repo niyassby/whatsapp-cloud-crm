@@ -1,6 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { useConfirm } from '@/components/patterns/confirm-provider';
 import {
   type ClientDto,
   formatMoney,
@@ -372,6 +373,7 @@ function ClientDialog({
 }
 
 function Clients({ partner }: { partner: PartnerDto }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const clients = useClients();
   const plans = usePartnerPlans();
@@ -399,10 +401,14 @@ function Clients({ partner }: { partner: PartnerDto }) {
       });
     }
   };
-  const remove = (c: ClientDto) => {
-    const sure = window.confirm(
-      `Delete ${c.name}? Its team loses access and its WhatsApp numbers are disconnected. This cannot be undone from here.`,
-    );
+  const remove = async (c: ClientDto) => {
+    const sure = await confirm({
+      title: `Delete ${c.name}?`,
+      description:
+        'Its team loses access and its WhatsApp numbers are disconnected. This cannot be undone from here.',
+      confirmLabel: 'Delete client',
+      destructive: true,
+    });
     if (sure) void act(`/partner/clients/${c.id}`, 'DELETE', `${c.name} deleted`);
   };
 

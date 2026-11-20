@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useConfirm } from '@/components/patterns/confirm-provider';
 import {
   type CallingSettingsDto,
   type CatalogDto,
@@ -73,6 +74,7 @@ function NumberPicker({
 // ------------------------------------------------------------------ QR codes
 
 function QrCodes({ phoneId }: { phoneId: string }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const codes = useQuery({ queryKey: ['qr-codes'], queryFn: () => api<QrCodeDto[]>('/qr-codes') });
   const [name, setName] = useState('');
@@ -97,7 +99,13 @@ function QrCodes({ phoneId }: { phoneId: string }) {
   };
 
   const remove = async (qr: QrCodeDto) => {
-    if (!window.confirm(`Delete ${qr.name}? Its link and QR code stop working.`)) return;
+    const ok = await confirm({
+      title: `Delete ${qr.name}?`,
+      description: 'Its link and QR code stop working.',
+      confirmLabel: 'Delete QR code',
+      destructive: true,
+    });
+    if (!ok) return;
     await act(() => api(`/qr-codes/${qr.id}`, { method: 'DELETE' }), 'Deleted');
     await queryClient.invalidateQueries({ queryKey: ['qr-codes'] });
   };
@@ -267,6 +275,7 @@ function Catalog({ phoneId }: { phoneId: string }) {
 // ------------------------------------------------------------------ groups
 
 function GroupRow({ group }: { group: GroupDto }) {
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [requests, setRequests] = useState<GroupJoinRequestDto[] | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -319,8 +328,14 @@ function GroupRow({ group }: { group: GroupDto }) {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => {
-              if (window.confirm(`Delete ${group.subject}? Everyone is removed from the group.`)) {
+            onClick={async () => {
+              const ok = await confirm({
+                title: `Delete ${group.subject}?`,
+                description: 'Everyone is removed from the group.',
+                confirmLabel: 'Delete group',
+                destructive: true,
+              });
+              if (ok) {
                 void act(() => api(`/groups/${group.id}`, { method: 'DELETE' }), 'Deleted').then(
                   refresh,
                 );
