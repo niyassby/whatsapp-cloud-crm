@@ -13,6 +13,10 @@ import {
  * only downloads a script's file when text in that script appears. The fallback order is set in
  * globals.css (--font-sans). Adding a script is one import here and one entry there.
  * next/font reads these options statically, so they must stay literals (no shared constants).
+ * The --font-plex-* variables also list a generated "... Fallback" face (local Arial) that
+ * matches every character, so it would catch Arabic before IBM Plex Sans Arabic got a turn
+ * (adjustFontFallback: false is ignored by Turbopack). globals.css therefore names the real
+ * families itself and never uses those variables.
  */
 export const plexSans = IBM_Plex_Sans({
   subsets: ['latin', 'latin-ext'],

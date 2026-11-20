@@ -475,7 +475,8 @@ The brief is `REDESIGN-PROMPT.md` (repo root; its own header says to keep it at 
 - Work happens on the branch `feat/ui-redesign` (created from `main` after UI-0 was approved).
 - UI-0 (audit and design plan) DONE and approved: `docs/ui/audit.md`, `docs/ui/design-plan.md`, `docs/ui/bundle-before.md`, before screenshots in `docs/ui/screens/ui0-before/`. No product code was changed.
 - UI-1 (foundations) DONE, see "Design system" below. Screens after it: `docs/ui/screens/ui1/light-desktop/`.
-- UI-2 (shell, navigation, auth) code DONE, see "App shell" below.
+- UI-2 (shell, navigation, auth) DONE, see "App shell" below.
+- UI-3 (inbox, contacts, templates) code DONE, see "Core workspace screens" below.
 - Screenshot harness: `playwright.ui.config.ts` and `e2e/ui/screens.spec.ts`. Run `pnpm db:demo` once, start the API and a **production** web (`pnpm --filter @wacrm/web exec next build` then `next start -p 3000`; `next dev` compiles too slowly on this PC and aborts navigations), then `UI_PHASE=<name> pnpm ui:screens` (add `-g "light desktop"` to run one of the four theme/size combinations, about 6 minutes each). Not part of `pnpm test:e2e`.
 - Rules that already apply to any web change: product name and logo only through one constant (to be created in UI-1), no hard-coded palette colors, statuses through one mapping, `dir="auto"` on message text and names.
 
@@ -508,6 +509,19 @@ The brief is `REDESIGN-PROMPT.md` (repo root; its own header says to keep it at 
 - e2e selectors the shell must keep: `navigation "Main"` with links Inbox, Campaigns, Dashboard, Wallet, Flows, Integrations, Settings; `navigation "Settings"`; button `Account menu`; `Switch workspace`; testids `unread-notifications`, `impersonation-banner`, `suspended-notice`.
 - Not done in UI-2: plan-locked items are not shown with a lock in the sidebar (needs the plan's feature list outside billing permissions), the Inbox item has no unread count (no API total; needs one), the `/partner` and `/admin` consoles keep their own shell until UI-5.
 
+## Core workspace screens (UI-3)
+
+- Inbox (`components/inbox`, `app/(app)/inbox/page.tsx`): list (initials circle, a "Find in this list" box that filters only the conversations already loaded because the API has no conversation search, Mine/Unassigned/All, Open/Closed, solid unread badge, Overdue and window-closed marks), thread (header with status and a details button that opens the details panel as a sheet below `xl`, day dividers in the org time zone, a "New messages" pill when new messages arrive while scrolled up), details panel unchanged in content. The conversation list stays virtualized with the same row estimate approach; do not put heavy components (Radix `Avatar`, per-row queries) in a row.
+- Message bubbles use `bubble-in` / `bubble-out` / `bubble-note`. An internal note is unmistakable: dashed warning border, lock, "Internal note from <name>. Only your team sees this", note colors also on the composer in note mode. Ticks use shape plus the `info` color for read. Customer-written text carries `data-user-text dir="auto"`.
+- Composer: the window chip is success (open), warning (under 2 hours left) or, once closed, a danger banner with "Send a template" and the composer locked. Shortcut hints sit under the box (hidden on phones).
+- Contacts: `ContactsTable` keeps its virtualized `role=table` grid (e2e depends on it) but uses `FilterBar` with removable chips, `Checkbox`, `EmptyState`/`ErrorState`, `RelativeTime`. `ConsentBadge` is now `StatusBadge domain="consent"`. Contact detail dates go through `useWhen()` (`lib/use-timezone.ts`). The Segments button on the page is gone (it is a section tab).
+- Templates list is a `DataTable` (Template, Status, Category, Quality, Updated, Actions) with `FilterBar`, `PageHeader` and `ConfirmDialog` for delete; the builder gained a "Changes go to Meta first" notice for submitted templates and a "Things to fix" panel with a "Go to message" jump link. `TemplateStatusBadge` wraps `StatusBadge`.
+- `lib/inbox.ts` date helpers now take the org time zone: `dayLabel(iso, tz)`, `timeLabel(iso, tz)`, `shortTime(iso, tz)`.
+- `statusInfo` matches case-insensitively: Meta stores template statuses in capitals ("APPROVED"), which never matched the old lowercase maps, so the UI used to show them raw.
+- Fonts: `globals.css` names the real font families itself. The `--font-plex-*` variables from `next/font` also list a generated "... Fallback" face (local Arial) that matches every character and would catch Arabic before IBM Plex Sans Arabic loads, and Turbopack ignores `adjustFontFallback: false`. Do not put those variables back into `--font-sans`.
+- e2e: the templates spec selects the row with `getByRole('row')` (it was `listitem` before the list became a table).
+- Known gaps: conversation search is client-side only (needs an API query to cover everything); no label filter in the list; no retry button on failed sends (needs an API action); the contact detail page still uses its old card layout and the segments page, import dialog and jobs panel were only retokenized by the global styles; the details panel does not yet show tags, notes or recent campaigns (needs more data in the conversation response); native checkboxes remain in a few settings forms.
+
 ## UI decisions
 
 Add one line per decision: date, decision, reason.
@@ -520,6 +534,8 @@ Add one line per decision: date, decision, reason.
 - 2026-11-19: `cmdk` added as a dependency (needed by shadcn's `command`; the brief allows it for the palette).
 - 2026-11-20: Section tabs (Overview/Reports/Ad attribution, All contacts/Segments, Broadcasts/Drip sequences) are rendered by the shell from `SECTION_TABS`, not by each page. Reason: URLs stay the same, no page edits, and the sidebar stays at eight items.
 - 2026-11-20: Settings entry in the sidebar links to `/settings` (the existing redirect) and the settings menu lists "Numbers" for `/settings/whatsapp` and "Plan and billing" for `/settings/billing`. Reason: the redirect keeps working for every role, and the labels follow the design plan.
+- 2026-11-20: The inbox list filter box only filters loaded conversations and says so in its label ("Find in this list"). Reason: the API has no search and backend changes are out of scope; a box that looked complete but missed older conversations would mislead.
+- 2026-11-20: The contacts table keeps its custom grid instead of moving to `DataTable`. Reason: it is virtualized with bulk actions and merge, e2e queries its `role=table`/`row` structure, and the visible result is the same; the templates list, which was not a table at all, did move.
 
 ## Troubleshooting
 

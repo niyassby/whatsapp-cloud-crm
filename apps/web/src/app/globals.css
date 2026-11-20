@@ -115,10 +115,11 @@
   --radius-lg: 10px;
   --radius-xl: 14px;
 
+  /* Real family names (see app/fonts.ts): each script falls through to its own font. */
   --font-sans:
-    var(--font-plex-sans), var(--font-plex-devanagari), var(--font-plex-arabic),
-    var(--font-noto-malayalam), var(--font-noto-tamil), system-ui, 'Segoe UI', sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    'IBM Plex Sans', 'IBM Plex Sans Devanagari', 'IBM Plex Sans Arabic', 'Noto Sans Malayalam',
+    'Noto Sans Tamil', system-ui, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

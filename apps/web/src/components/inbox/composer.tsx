@@ -17,6 +17,7 @@ import { useRealtime } from '@/components/realtime-provider';
 import { api, ApiError, apiUpload } from '@/lib/api';
 import { handleApiError } from '@/lib/forms';
 import { inboxKeys, isWindowOpen, upsertMessage, useCannedReplies } from '@/lib/inbox';
+import { KeyboardShortcutHint } from '@/components/patterns/stepper';
 import { cn } from '@/lib/utils';
 import { AiMenu } from './ai-menu';
 import { ProductsDialog } from './products-dialog';
@@ -35,6 +36,9 @@ function useWindowOpen(conversation: ConversationDto): boolean {
   }, [open, expiresAt]);
   return open;
 }
+
+/** Under two hours left: the chip turns to a warning so the reply is not left too late. */
+const closingSoon = (iso: string) => new Date(iso).getTime() - Date.now() < 2 * 3_600_000;
 
 function remaining(iso: string): string {
   const mins = Math.max(0, Math.floor((new Date(iso).getTime() - Date.now()) / 60_000));
@@ -156,9 +160,9 @@ export function Composer({ conversation }: { conversation: ConversationDto }) {
   };
 
   return (
-    <div className="shrink-0 border-t bg-background">
+    <div className="shrink-0 border-t bg-surface">
       {!numberConnected && (
-        <p role="status" className="bg-muted px-3 py-2 text-sm text-muted-foreground">
+        <p role="status" className="bg-warning-subtle px-3 py-2 text-sm text-warning">
           This {CHANNEL_LABELS[conversation.channel.kind]} channel is not connected, so replies
           cannot be sent.
         </p>
@@ -166,7 +170,7 @@ export function Composer({ conversation }: { conversation: ConversationDto }) {
       {numberConnected && !windowOpen && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+          className="flex flex-wrap items-center justify-between gap-2 bg-danger-subtle px-3 py-2 text-sm text-danger"
         >
           <span className="flex items-center gap-1.5">
             <Clock className="size-4 shrink-0" aria-hidden />
@@ -183,17 +187,17 @@ export function Composer({ conversation }: { conversation: ConversationDto }) {
         </div>
       )}
 
-      <div className="relative p-2">
+      <div className="relative p-2.5">
         {suggestions.length > 0 && !locked && (
           <ul
             aria-label="Canned replies"
-            className="absolute bottom-full left-2 right-2 mb-1 overflow-hidden rounded-md border bg-popover shadow-md"
+            className="absolute bottom-full left-2 right-2 mb-1 overflow-hidden rounded-lg border bg-popover shadow-overlay"
           >
             {suggestions.map((s) => (
               <li key={s.id}>
                 <button
                   type="button"
-                  className="w-full truncate px-3 py-1.5 text-left text-sm hover:bg-muted"
+                  className="w-full truncate px-3 py-1.5 text-left text-sm hover:bg-hover"
                   onClick={() => setText(s.body)}
                 >
                   <span className="font-medium">/{s.shortcut}</span>{' '}
@@ -224,7 +228,15 @@ export function Composer({ conversation }: { conversation: ConversationDto }) {
             <Lock className="size-3" aria-hidden /> Note
           </Button>
           {numberConnected && windowOpen && !isNote && conversation.windowExpiresAt && (
-            <span className="ml-auto text-xs text-muted-foreground">
+            <span
+              className={cn(
+                'tnum ml-auto flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium',
+                closingSoon(conversation.windowExpiresAt)
+                  ? 'bg-warning-subtle text-warning'
+                  : 'bg-success-subtle text-success',
+              )}
+            >
+              <Clock className="size-3" aria-hidden />
               Window closes in {remaining(conversation.windowExpiresAt)}
             </span>
           )}
@@ -273,6 +285,8 @@ export function Composer({ conversation }: { conversation: ConversationDto }) {
             disabled={locked}
             rows={2}
             maxLength={4096}
+            dir="auto"
+            data-user-text
             aria-label={isNote ? 'Internal note' : 'Message'}
             placeholder={
               locked
@@ -282,8 +296,8 @@ export function Composer({ conversation }: { conversation: ConversationDto }) {
                   : 'Type a message. Use / for canned replies'
             }
             className={cn(
-              'min-h-10 flex-1 resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-              isNote && 'border-amber-300 bg-amber-50/60 dark:bg-amber-950/40',
+              'min-h-10 flex-1 resize-none rounded-md border border-input bg-surface px-3 py-2 text-base leading-relaxed placeholder:text-subtle-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60 md:text-sm',
+              isNote && 'border-dashed border-warning bg-bubble-note text-bubble-note-foreground',
             )}
           />
           <Button
@@ -295,6 +309,12 @@ export function Composer({ conversation }: { conversation: ConversationDto }) {
             <Send className="size-4" />
           </Button>
         </div>
+        {!locked && (
+          <p className="mt-1 flex items-center justify-end gap-1 text-xs text-subtle-foreground max-md:hidden">
+            <KeyboardShortcutHint keys={['Enter']} /> to send
+            <KeyboardShortcutHint keys={['Shift', 'Enter']} className="ml-2" /> for a new line
+          </p>
+        )}
       </div>
     </div>
   );

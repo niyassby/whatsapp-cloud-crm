@@ -1,18 +1,9 @@
 import { REJECTION_EXPLANATIONS } from '@wacrm/shared';
-import { Badge } from '@/components/ui/badge';
-import { STATUS_LABELS } from '@/lib/templates';
+import { StatusBadge } from '@/components/patterns/status-badge';
 
-const VARIANT: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  draft: 'outline',
-  pending: 'secondary',
-  approved: 'default',
-  rejected: 'destructive',
-  disabled: 'destructive',
-  paused: 'destructive',
-};
-
+/** A template's status: the words, color and icon come from lib/status.ts. */
 export function TemplateStatusBadge({ status }: { status: string }) {
-  return <Badge variant={VARIANT[status] ?? 'outline'}>{STATUS_LABELS[status] ?? status}</Badge>;
+  return <StatusBadge domain="template" status={status} />;
 }
 
 /** Plain language first, with Meta's own code kept for looking it up. */

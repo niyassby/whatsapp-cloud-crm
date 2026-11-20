@@ -11,7 +11,11 @@ import {
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { FilterBar, type FilterChip } from '@/components/patterns/filter-bar';
+import { RelativeTime } from '@/components/patterns/money-time';
+import { EmptyState, ErrorState } from '@/components/patterns/states';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -20,7 +24,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -41,7 +44,7 @@ import {
   useTags,
 } from '@/lib/contacts';
 import { handleApiError } from '@/lib/forms';
-import { displayWaId, shortTime } from '@/lib/inbox';
+import { displayWaId } from '@/lib/inbox';
 import { useCan } from '@/lib/queries';
 import { ConsentBadge } from './consent-badge';
 import { MergeDialog } from './merge-dialog';
@@ -141,17 +144,53 @@ export function ContactsTable() {
   };
 
   const filtersActive = Boolean(q || tagId || optIn || segmentId);
+  const clearFilters = () => {
+    setSearch('');
+    setTagId(undefined);
+    setOptIn(undefined);
+    setSegmentId(undefined);
+  };
+  const chips: FilterChip[] = [
+    q && { id: 'q', label: `Search: ${q}`, onRemove: () => setSearch('') },
+    segmentId && {
+      id: 'segment',
+      label: `Segment: ${segments.data?.find((x) => x.id === segmentId)?.name ?? '…'}`,
+      onRemove: () => setSegmentId(undefined),
+    },
+    tagId && {
+      id: 'tag',
+      label: `Tag: ${tags.data?.find((x) => x.id === tagId)?.name ?? '…'}`,
+      onRemove: () => setTagId(undefined),
+    },
+    optIn && {
+      id: 'consent',
+      label: `Consent: ${OPT_IN_LABELS[optIn]}`,
+      onRemove: () => setOptIn(undefined),
+    },
+  ].filter((c): c is FilterChip => Boolean(c));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          aria-label="Search contacts"
-          className="w-56"
-          placeholder="Search name, number or email"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <FilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchLabel="Search contacts"
+        searchPlaceholder="Search name, number or email"
+        chips={chips}
+        onClear={clearFilters}
+        trailing={
+          <>
+            <span className="tnum text-sm text-muted-foreground" aria-live="polite">
+              {count.data ? `${count.data.count.toLocaleString()} contacts` : ''}
+            </span>
+            {canManage && (
+              <Button size="sm" variant="ghost" onClick={() => void exportList()}>
+                Export {filtersActive ? 'filtered' : 'all'}
+              </Button>
+            )}
+          </>
+        }
+      >
         <Select
           value={segmentId ?? ALL}
           onValueChange={(v) => setSegmentId(v === ALL ? undefined : v)}
@@ -197,19 +236,11 @@ export function ContactsTable() {
             ))}
           </SelectContent>
         </Select>
-        <span className="text-sm text-muted-foreground" aria-live="polite">
-          {count.data ? `${count.data.count.toLocaleString()} contacts` : ''}
-        </span>
-        {canManage && (
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => void exportList()}>
-            Export {filtersActive ? 'filtered' : 'all'}
-          </Button>
-        )}
-      </div>
+      </FilterBar>
 
       {canManage && selected.size > 0 && (
         <div
-          className="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2 text-sm"
+          className="flex flex-wrap items-center gap-2 rounded-lg bg-accent-subtle p-2 text-sm"
           role="toolbar"
           aria-label="Bulk actions"
         >
@@ -281,23 +312,22 @@ export function ContactsTable() {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-x-auto rounded-md border">
+      <div className="flex min-h-0 flex-1 flex-col overflow-x-auto rounded-lg border bg-surface">
         <div
           className="flex min-h-0 min-w-[44rem] flex-1 flex-col"
           role="table"
           aria-label="Contacts"
         >
           <div
-            className={`${GRID} border-b bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground`}
+            className={`${GRID} border-b px-3 py-2 text-xs font-medium text-muted-foreground`}
             role="row"
           >
             <span role="columnheader">
               {canManage && (
-                <input
-                  type="checkbox"
+                <Checkbox
                   aria-label="Select all loaded contacts"
                   checked={allLoadedSelected}
-                  onChange={() =>
+                  onCheckedChange={() =>
                     setSelected(
                       allLoadedSelected
                         ? new Set()
@@ -321,13 +351,17 @@ export function ContactsTable() {
                 <Skeleton className="h-8 w-full" />
               </div>
             ) : query.isError ? (
-              <p className="p-6 text-center text-sm text-destructive">{query.error.message}</p>
+              <ErrorState error={query.error} onRetry={() => void query.refetch()} compact />
             ) : items.length === 0 ? (
-              <p className="p-6 text-center text-sm text-muted-foreground">
-                {filtersActive
-                  ? 'No contacts match these filters.'
-                  : 'No contacts yet. Add one, import a CSV, or wait for a customer to message you.'}
-              </p>
+              filtersActive ? (
+                <EmptyState variant="filtered" onClearFilters={clearFilters} compact />
+              ) : (
+                <EmptyState
+                  title="No contacts yet"
+                  description="Add one, import a CSV, or wait for a customer to message you."
+                  compact
+                />
+              )
             ) : (
               <div
                 className="relative"
@@ -341,25 +375,29 @@ export function ContactsTable() {
                     <div
                       key={c.id}
                       role="row"
-                      className={`${GRID} absolute inset-x-0 border-b px-3 text-sm hover:bg-muted/40`}
+                      className={`${GRID} absolute inset-x-0 border-b px-3 text-sm hover:bg-hover ${selected.has(c.id) ? 'bg-accent-subtle' : ''}`}
                       style={{ height: row.size, transform: `translateY(${row.start}px)` }}
                     >
                       <span role="cell">
                         {canManage && (
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             aria-label={`Select ${contactLabel(c)}`}
                             checked={selected.has(c.id)}
-                            onChange={() => toggle(c.id)}
+                            onCheckedChange={() => toggle(c.id)}
                           />
                         )}
                       </span>
                       <span role="cell" className="truncate">
-                        <Link href={`/contacts/${c.id}`} className="font-medium hover:underline">
+                        <Link
+                          href={`/contacts/${c.id}`}
+                          data-user-text
+                          dir="auto"
+                          className="font-medium hover:underline"
+                        >
                           {contactLabel(c)}
                         </Link>
                       </span>
-                      <span role="cell" className="truncate text-muted-foreground">
+                      <span role="cell" className="tnum truncate text-muted-foreground">
                         {displayWaId(c.waId)}
                       </span>
                       <span role="cell">
@@ -376,7 +414,7 @@ export function ContactsTable() {
                         )}
                       </span>
                       <span role="cell" className="truncate text-xs text-muted-foreground">
-                        {c.lastActivityAt ? shortTime(c.lastActivityAt) : 'Never'}
+                        {c.lastActivityAt ? <RelativeTime value={c.lastActivityAt} /> : 'Never'}
                       </span>
                     </div>
                   );

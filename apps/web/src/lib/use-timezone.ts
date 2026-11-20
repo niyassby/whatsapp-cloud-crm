@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDateTime } from './format';
 import { useOrg } from './queries';
 
 /**
@@ -9,4 +10,10 @@ import { useOrg } from './queries';
 export function useTimezone(): string {
   const org = useOrg();
   return org.data?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
+}
+
+/** Formats an instant in the organization's zone; "Never" when there is none. */
+export function useWhen(): (iso: string | null) => string {
+  const tz = useTimezone();
+  return (iso) => (iso ? formatDateTime(iso, tz) : 'Never');
 }

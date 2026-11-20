@@ -19,6 +19,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/lib/api';
 import { contactKeys } from '@/lib/contacts';
+import { formatDateTime } from '@/lib/format';
+import { useTimezone } from '@/lib/use-timezone';
 
 const KIND_LABEL: Record<string, string> = {
   contact_export: 'Data export',
@@ -37,6 +39,7 @@ const STATUS_LABEL: Record<string, string> = {
  * Erasure cannot be undone, so their name (or ERASE) is typed to confirm.
  */
 export function PrivacyCard({ contact }: { contact: ContactDto }) {
+  const tz = useTimezone();
   const queryClient = useQueryClient();
   const key = ['privacy', contact.id];
   const requests = useQuery({
@@ -124,7 +127,7 @@ export function PrivacyCard({ contact }: { contact: ContactDto }) {
                   {STATUS_LABEL[r.status] ?? r.status}
                 </Badge>
                 <span className="text-xs text-muted-foreground">
-                  {new Date(r.createdAt).toLocaleString()}
+                  {formatDateTime(r.createdAt, tz)}
                 </span>
                 {r.kind === 'contact_export' && r.status === 'done' ? (
                   <Button size="sm" variant="ghost" onClick={() => void download(r.id)}>

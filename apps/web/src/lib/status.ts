@@ -106,8 +106,9 @@ const STATUSES: Record<StatusDomain, Record<string, StatusInfo>> = {
 
 /** Unknown statuses (Meta adds values) show their own text, neutral, so nothing disappears. */
 export function statusInfo(domain: StatusDomain, status: string): StatusInfo {
+  // Meta stores statuses in capitals ("APPROVED"), our own code in lowercase: match either.
   return (
-    STATUSES[domain][status] ??
+    STATUSES[domain][status.toLowerCase()] ??
     n(
       status.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()),
       'neutral',

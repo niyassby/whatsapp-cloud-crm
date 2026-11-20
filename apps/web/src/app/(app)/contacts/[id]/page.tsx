@@ -52,9 +52,9 @@ import {
 import { handleApiError } from '@/lib/forms';
 import { displayWaId } from '@/lib/inbox';
 import { useCan, useMe } from '@/lib/queries';
+import { useWhen } from '@/lib/use-timezone';
 import { PrivacyCard } from '@/components/contacts/privacy-card';
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'Never');
 const EMPTY = '__empty__';
 
 function FieldInput({
@@ -272,6 +272,7 @@ function TagsCard({ contact, canWrite }: { contact: ContactDto; canWrite: boolea
 }
 
 function ConsentCard({ contact, canWrite }: { contact: ContactDto; canWrite: boolean }) {
+  const when = useWhen();
   const queryClient = useQueryClient();
   const history = useConsentHistory(contact.id);
   const [open, setOpen] = useState(false);
@@ -394,6 +395,7 @@ function ConsentCard({ contact, canWrite }: { contact: ContactDto; canWrite: boo
 }
 
 function NotesCard({ contact, canWrite }: { contact: ContactDto; canWrite: boolean }) {
+  const when = useWhen();
   const queryClient = useQueryClient();
   const notes = useContactNotes(contact.id);
   const { data: me } = useMe();
@@ -470,6 +472,7 @@ function NotesCard({ contact, canWrite }: { contact: ContactDto; canWrite: boole
 }
 
 function ThreadHistory({ conversation }: { conversation: ContactConversationDto }) {
+  const when = useWhen();
   const history = useConversationHistory(conversation.id);
   const items = history.data?.pages.flatMap((p) => p.items).reverse() ?? [];
   return (
@@ -511,6 +514,7 @@ function ThreadHistory({ conversation }: { conversation: ContactConversationDto 
 }
 
 function ConversationsCard({ contactId }: { contactId: string }) {
+  const when = useWhen();
   const conversations = useContactConversations(contactId);
   const [openId, setOpenId] = useState<string | null>(null);
   return (

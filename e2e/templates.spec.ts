@@ -57,7 +57,7 @@ test('a template goes from the builder to approved, live', async () => {
   await expect(owner.getByText('Approved', { exact: true })).toBeVisible({ timeout: 15_000 });
 
   await owner.goto('/templates');
-  const row = owner.getByRole('listitem').filter({ hasText: name });
+  const row = owner.getByRole('row').filter({ hasText: name });
   await expect(row).toContainText('Approved');
 });
 

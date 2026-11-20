@@ -82,7 +82,7 @@ export function DetailsPanel({ conversation }: { conversation: ConversationDto }
   return (
     <aside className="grid gap-6 p-4" aria-label="Conversation details">
       <div>
-        <h3 className="font-semibold">
+        <h3 data-user-text dir="auto" className="font-semibold">
           {conversation.contact.name ?? (displayWaId(conversation.contact.waId) || 'Visitor')}
         </h3>
         <p className="text-sm text-muted-foreground">{contactSubtitle(conversation)}</p>
@@ -123,7 +123,7 @@ export function DetailsPanel({ conversation }: { conversation: ConversationDto }
                   <span
                     className={cn(
                       'size-2 rounded-full',
-                      online[m.userId] ? 'bg-emerald-500' : 'bg-muted-foreground/30',
+                      online[m.userId] ? 'bg-success' : 'bg-border-strong',
                     )}
                     aria-hidden
                   />
@@ -164,7 +164,7 @@ export function DetailsPanel({ conversation }: { conversation: ConversationDto }
         <span className="text-sm font-medium">Status</span>
         <div className="flex items-center gap-2">
           <Badge
-            variant={conversation.status === 'open' ? 'default' : 'secondary'}
+            variant={conversation.status === 'open' ? 'success' : 'secondary'}
             className="capitalize"
           >
             {conversation.status}

@@ -15,7 +15,7 @@ import {
   templateWarnings,
   type VariableSource,
 } from '@wacrm/shared';
-import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Info, Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -259,9 +259,26 @@ export function TemplateForm({ template }: { template?: TemplateDto }) {
     [variables, mapping, samples],
   );
 
+  const jumpToMessage = () => {
+    const el = document.getElementById('template-message');
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true });
+  };
+
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="grid gap-4">
+        {template && !isDraft && canEditContent && (
+          <Alert variant="info">
+            <Info className="size-4" aria-hidden />
+            <AlertTitle>Changes go to Meta first</AlertTitle>
+            <AlertDescription>
+              This template is already submitted. Nothing is saved here unless Meta accepts the
+              change, so what you see always matches what Meta reviewed.
+            </AlertDescription>
+          </Alert>
+        )}
         {template?.status === 'rejected' && (
           <Alert variant="destructive">
             <AlertTriangle className="size-4" aria-hidden />
@@ -377,7 +394,7 @@ export function TemplateForm({ template }: { template?: TemplateDto }) {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card id="template-message" tabIndex={-1} className="scroll-mt-4 outline-none">
           <CardHeader>
             <CardTitle>Message</CardTitle>
             <CardDescription>
@@ -595,18 +612,37 @@ export function TemplateForm({ template }: { template?: TemplateDto }) {
         )}
 
         {(issues.length > 0 || warnings.length > 0) && (
-          <ul className="grid gap-1 text-sm" aria-label="Things to fix">
-            {issues.map((issue, i) => (
-              <li key={i} className="text-destructive">
-                {issue.message}
-              </li>
-            ))}
-            {warnings.map((w, i) => (
-              <li key={i} className="text-muted-foreground">
-                {w}
-              </li>
-            ))}
-          </ul>
+          <div
+            className="rounded-lg border bg-surface p-3"
+            role="region"
+            aria-label="Things to fix"
+          >
+            {issues.length > 0 && (
+              <p className="mb-1 text-sm font-medium text-danger">
+                {issues.length === 1 ? 'Fix 1 thing' : `Fix ${issues.length} things`} before you
+                submit
+              </p>
+            )}
+            <ul className="grid gap-1 text-sm" aria-label="Things to fix">
+              {issues.map((issue, i) => (
+                <li key={i} className="flex items-start gap-2 text-danger">
+                  <span className="min-w-0 flex-1">{issue.message}</span>
+                  <button
+                    type="button"
+                    className="shrink-0 text-xs font-medium underline underline-offset-2"
+                    onClick={() => jumpToMessage()}
+                  >
+                    Go to message
+                  </button>
+                </li>
+              ))}
+              {warnings.map((w, i) => (
+                <li key={i} className="text-muted-foreground">
+                  {w}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         <div className="flex flex-wrap gap-2">

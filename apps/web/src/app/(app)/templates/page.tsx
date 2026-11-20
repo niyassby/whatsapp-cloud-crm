@@ -2,21 +2,19 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { Permission, TEMPLATE_STATUSES, type TemplateDto } from '@wacrm/shared';
+import { FilePlus2 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/patterns/confirm-dialog';
+import { type Column, DataTable } from '@/components/patterns/data-table';
+import { FilterBar, type FilterChip } from '@/components/patterns/filter-bar';
+import { RelativeTime } from '@/components/patterns/money-time';
+import { PageHeader } from '@/components/patterns/page-header';
+import { EmptyState } from '@/components/patterns/states';
 import { rejectionText, TemplateStatusBadge } from '@/components/templates/template-status';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -24,13 +22,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { handleApiError } from '@/lib/forms';
 import { useCan } from '@/lib/queries';
 import { STATUS_LABELS, templateKeys, useTemplates } from '@/lib/templates';
 
 const ALL = '__all__';
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
 export default function TemplatesPage() {
   const queryClient = useQueryClient();
@@ -40,6 +39,7 @@ export default function TemplatesPage() {
   const [status, setStatus] = useState<string>();
   const [syncing, setSyncing] = useState(false);
   const [deleting, setDeleting] = useState<TemplateDto | null>(null);
+  const [removing, setRemoving] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setQ(search.trim()), 250);
@@ -47,8 +47,24 @@ export default function TemplatesPage() {
   }, [search]);
 
   const templates = useTemplates(status, q);
-  const items = templates.data?.pages.flatMap((p) => p.items) ?? [];
+  const items = useMemo(
+    () => templates.data?.pages.flatMap((p) => p.items) ?? [],
+    [templates.data],
+  );
   const refresh = () => queryClient.invalidateQueries({ queryKey: templateKeys.all });
+  const filtersActive = Boolean(q || status);
+  const clearFilters = () => {
+    setSearch('');
+    setStatus(undefined);
+  };
+  const chips: FilterChip[] = [
+    q && { id: 'q', label: `Search: ${q}`, onRemove: () => setSearch('') },
+    status && {
+      id: 'status',
+      label: `Status: ${STATUS_LABELS[status] ?? status}`,
+      onRemove: () => setStatus(undefined),
+    },
+  ].filter((c): c is FilterChip => Boolean(c));
 
   const sync = async () => {
     setSyncing(true);
@@ -65,39 +81,133 @@ export default function TemplatesPage() {
 
   const remove = async () => {
     if (!deleting) return;
+    setRemoving(true);
     try {
       await api(`/templates/${deleting.id}`, { method: 'DELETE' });
       setDeleting(null);
       await refresh();
     } catch (err) {
       handleApiError(err);
+    } finally {
+      setRemoving(false);
     }
   };
 
-  return (
-    <div className="mx-auto grid max-w-5xl gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Templates</h1>
-        {canManage && (
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={syncing} onClick={() => void sync()}>
-              {syncing ? 'Checking…' : 'Sync with Meta'}
-            </Button>
-            <Button size="sm" asChild>
-              <Link href="/templates/new">New template</Link>
-            </Button>
+  const columns: Column<TemplateDto>[] = [
+    {
+      id: 'name',
+      header: 'Template',
+      required: true,
+      sortValue: (t) => t.name,
+      className: 'min-w-64',
+      cell: (t) => (
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-2">
+            <Link href={`/templates/${t.id}`} className="font-medium hover:underline">
+              {t.name}
+            </Link>
+            <span className="text-xs text-muted-foreground">{t.language}</span>
           </div>
-        )}
-      </div>
+          {t.definition && (
+            <p
+              data-user-text
+              dir="auto"
+              className="mt-0.5 line-clamp-1 max-w-md text-xs text-muted-foreground"
+            >
+              {t.definition.body}
+            </p>
+          )}
+          {t.status === 'rejected' && (
+            <p className="mt-0.5 text-xs text-danger">{rejectionText(t.rejectedReason)}</p>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      sortValue: (t) => t.status,
+      cell: (t) => (
+        <div className="flex flex-wrap items-center gap-1">
+          <TemplateStatusBadge status={t.status} />
+          {!t.supported && <Badge variant="outline">Cannot be sent here</Badge>}
+        </div>
+      ),
+    },
+    {
+      id: 'category',
+      header: 'Category',
+      sortValue: (t) => t.category,
+      cell: (t) => <Badge variant="secondary">{capitalize(t.category)}</Badge>,
+    },
+    {
+      id: 'quality',
+      header: 'Quality',
+      cell: (t) =>
+        t.qualityScore && t.qualityScore !== 'UNKNOWN' ? (
+          <Badge variant={t.qualityScore === 'RED' ? 'danger' : 'outline'}>
+            {capitalize(t.qualityScore)}
+          </Badge>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
+    },
+    {
+      id: 'updated',
+      header: 'Updated',
+      sortValue: (t) => t.updatedAt,
+      cell: (t) => <RelativeTime value={t.updatedAt} className="text-muted-foreground" />,
+    },
+    ...(canManage
+      ? [
+          {
+            id: 'actions',
+            header: 'Actions',
+            required: true,
+            align: 'right' as const,
+            cell: (t: TemplateDto) => (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Delete ${t.name} (${t.language})`}
+                onClick={() => setDeleting(t)}
+              >
+                Delete
+              </Button>
+            ),
+          },
+        ]
+      : []),
+  ];
 
-      <div className="flex flex-wrap gap-2">
-        <Input
-          aria-label="Search templates"
-          className="w-56"
-          placeholder="Search by name"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+  return (
+    <div className="mx-auto max-w-6xl">
+      <PageHeader
+        title="Templates"
+        description="Approved messages you can send outside the 24-hour window. Meta reviews every change."
+        actions={
+          canManage && (
+            <>
+              <Button size="sm" variant="secondary" loading={syncing} onClick={() => void sync()}>
+                Sync with Meta
+              </Button>
+              <Button size="sm" asChild>
+                <Link href="/templates/new">New template</Link>
+              </Button>
+            </>
+          )
+        }
+      />
+
+      <FilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchLabel="Search templates"
+        searchPlaceholder="Search by name"
+        chips={chips}
+        onClear={clearFilters}
+        className="mb-3"
+      >
         <Select value={status ?? ALL} onValueChange={(v) => setStatus(v === ALL ? undefined : v)}>
           <SelectTrigger aria-label="Filter by status" className="w-40">
             <SelectValue />
@@ -111,94 +221,55 @@ export default function TemplatesPage() {
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </FilterBar>
 
-      {templates.isPending ? (
-        <Skeleton className="h-40 w-full" />
-      ) : templates.isError ? (
-        <p className="text-sm text-destructive">{templates.error.message}</p>
-      ) : items.length === 0 ? (
-        <p className="rounded-md border p-6 text-center text-sm text-muted-foreground">
-          {q || status
-            ? 'No templates match these filters.'
-            : 'No templates yet. Create one, or sync those you already have at Meta.'}
-        </p>
-      ) : (
-        <ul className="grid gap-2">
-          {items.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-start gap-3 rounded-md border p-3">
-              <div className="min-w-0 flex-1 basis-64">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link href={`/templates/${t.id}`} className="font-medium hover:underline">
-                    {t.name}
-                  </Link>
-                  <span className="text-sm text-muted-foreground">{t.language}</span>
-                  <TemplateStatusBadge status={t.status} />
-                  <Badge variant="outline">{t.category.toLowerCase()}</Badge>
-                  {!t.supported && <Badge variant="outline">Cannot be sent here</Badge>}
-                  {t.qualityScore && t.qualityScore !== 'UNKNOWN' && (
-                    <Badge variant={t.qualityScore === 'RED' ? 'destructive' : 'outline'}>
-                      Quality: {t.qualityScore.toLowerCase()}
-                    </Badge>
-                  )}
-                </div>
-                {t.definition && (
-                  <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                    {t.definition.body}
-                  </p>
-                )}
-                {t.status === 'rejected' && (
-                  <p className="mt-1 text-sm text-destructive">{rejectionText(t.rejectedReason)}</p>
-                )}
-              </div>
-              {canManage && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Delete ${t.name} (${t.language})`}
-                  onClick={() => setDeleting(t)}
-                >
-                  Delete
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <DataTable
+        caption="Message templates"
+        columns={columns}
+        rows={items}
+        rowKey={(t) => t.id}
+        loading={templates.isPending}
+        error={templates.isError ? templates.error : undefined}
+        onRetry={() => void templates.refetch()}
+        hasMore={templates.hasNextPage}
+        loadingMore={templates.isFetchingNextPage}
+        onLoadMore={() => void templates.fetchNextPage()}
+        height={640}
+        empty={
+          filtersActive ? (
+            <EmptyState variant="filtered" onClearFilters={clearFilters} compact />
+          ) : (
+            <EmptyState
+              icon={FilePlus2}
+              title="No templates yet"
+              description="Create one, or sync those you already have at Meta."
+              action={
+                canManage && (
+                  <Button size="sm" asChild>
+                    <Link href="/templates/new">New template</Link>
+                  </Button>
+                )
+              }
+              compact
+            />
+          )
+        }
+      />
 
-      {templates.hasNextPage && (
-        <div className="flex justify-center">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={templates.isFetchingNextPage}
-            onClick={() => void templates.fetchNextPage()}
-          >
-            Load more
-          </Button>
-        </div>
-      )}
-
-      <Dialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete {deleting?.name}?</DialogTitle>
-            <DialogDescription>
-              {deleting?.metaTemplateId
-                ? 'This also deletes it at Meta, in this language only. After deleting an approved template, Meta does not let you reuse its name for 30 days.'
-                : 'This draft was never submitted, so it is only removed here.'}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleting(null)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={() => void remove()}>
-              Delete template
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`Delete ${deleting?.name ?? ''}?`}
+        description={
+          deleting?.metaTemplateId
+            ? 'This also deletes it at Meta, in this language only. After deleting an approved template, Meta does not let you reuse its name for 30 days.'
+            : 'This draft was never submitted, so it is only removed here.'
+        }
+        confirmLabel="Delete template"
+        destructive
+        loading={removing}
+        onConfirm={() => void remove()}
+      />
     </div>
   );
 }

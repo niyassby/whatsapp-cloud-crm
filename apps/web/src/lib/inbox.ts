@@ -16,6 +16,7 @@ import type {
 } from '@wacrm/shared';
 import { CHANNEL_CAPABILITIES, CHANNEL_LABELS } from '@wacrm/shared';
 import { api } from './api';
+import { dayLabel as formatDayLabel, formatTime, relativeTime } from './format';
 
 export type ConversationFilter = 'all' | 'mine' | 'unassigned';
 export type ConversationStatusFilter = 'open' | 'closed';
@@ -141,26 +142,19 @@ export const isWindowOpen = (
 export const contactSubtitle = (c: Pick<ConversationDto, 'contact' | 'channel'>) =>
   c.contact.waId ? displayWaId(c.contact.waId) : CHANNEL_LABELS[c.channel.kind];
 
-/** "Today", "Yesterday" or a date, for day dividers. */
-export function dayLabel(iso: string, now = new Date()): string {
-  const d = new Date(iso);
-  const days = Math.floor(
-    (new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() -
-      new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) /
-      86_400_000,
-  );
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  return d.toLocaleDateString();
-}
+/** "Today", "Yesterday" or a date in the organization's time zone, for day dividers. */
+export const dayLabel = (iso: string, tz: string, now = new Date()): string =>
+  formatDayLabel(iso, tz, now);
 
-export const timeLabel = (iso: string) =>
-  new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+/** The time of day, in the organization's time zone. */
+export const timeLabel = (iso: string, tz: string) => formatTime(iso, tz);
 
-/** Short relative time for the conversation list. */
-export function shortTime(iso: string | null, now = new Date()): string {
+/** Short time for the conversation list: the time today, else "Yesterday" or the date. */
+export function shortTime(iso: string | null, tz: string, now = new Date()): string {
   if (!iso) return '';
-  return dayLabel(iso, now) === 'Today' ? timeLabel(iso) : dayLabel(iso, now);
+  return formatDayLabel(iso, tz, now) === 'Today'
+    ? formatTime(iso, tz)
+    : relativeTime(iso, tz, now);
 }
 
 /** Phone numbers get a +. Username users have a business-scoped id instead, shown as is. */
