@@ -43,7 +43,7 @@ test('an owner turns AI on and builds the knowledge base', async () => {
   await expect(doc).toContainText('1 passages');
 
   await owner.getByLabel('Try a question').fill('When does the Bandra store open?');
-  await owner.getByRole('button', { name: 'Search' }).click();
+  await owner.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(owner.getByRole('list', { name: 'Matching passages' })).toContainText('Store hours');
 
   // Reading the document was charged and logged.

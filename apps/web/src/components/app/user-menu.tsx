@@ -2,7 +2,18 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { type MeResponse, Permission } from '@wacrm/shared';
-import { Building2, Handshake, LogOut, Settings, ShieldCheck } from 'lucide-react';
+import {
+  Building2,
+  Handshake,
+  Keyboard,
+  LogOut,
+  Monitor,
+  Moon,
+  Settings,
+  ShieldCheck,
+  Sun,
+} from 'lucide-react';
+import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -13,6 +24,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -29,8 +42,9 @@ export const initials = (name: string) =>
     .map((p) => p[0]?.toUpperCase())
     .join('') || '?';
 
-export function UserMenu({ me }: { me: MeResponse }) {
+export function UserMenu({ me, onShortcuts }: { me: MeResponse; onShortcuts?: () => void }) {
   const router = useRouter();
+  const { theme, setTheme } = useTheme();
   const queryClient = useQueryClient();
   const canReply = useCan(Permission.INBOX_REPLY);
   const members = useMembers(Boolean(me.currentOrg) && canReply);
@@ -95,6 +109,21 @@ export function UserMenu({ me }: { me: MeResponse }) {
             </Link>
           </DropdownMenuItem>
         )}
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+          Theme
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={theme ?? 'system'} onValueChange={setTheme}>
+          <DropdownMenuRadioItem value="light">
+            <Sun className="size-4" aria-hidden /> Light
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark">
+            <Moon className="size-4" aria-hidden /> Dark
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system">
+            <Monitor className="size-4" aria-hidden /> System
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/settings/security">
             <ShieldCheck className="size-4" aria-hidden /> Security
@@ -105,6 +134,11 @@ export function UserMenu({ me }: { me: MeResponse }) {
             <Settings className="size-4" aria-hidden /> Settings
           </Link>
         </DropdownMenuItem>
+        {onShortcuts && (
+          <DropdownMenuItem onSelect={onShortcuts}>
+            <Keyboard className="size-4" aria-hidden /> Keyboard shortcuts
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void logout()}>
           <LogOut className="size-4" aria-hidden /> Log out

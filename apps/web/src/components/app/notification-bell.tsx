@@ -12,19 +12,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { relativeTime } from '@/lib/format';
+import { useTimezone } from '@/lib/use-timezone';
 import { api } from '@/lib/api';
 import { automationKeys, useNotifications } from '@/lib/automation';
 import { handleApiError } from '@/lib/forms';
 
-const ago = (iso: string) => {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  return hours < 24 ? `${hours} h ago` : new Date(iso).toLocaleDateString();
-};
-
 export function NotificationBell() {
+  const tz = useTimezone();
   const router = useRouter();
   const queryClient = useQueryClient();
   const notifications = useNotifications(true);
@@ -52,7 +47,7 @@ export function NotificationBell() {
           <Bell className="size-4" aria-hidden />
           {unread > 0 && (
             <span
-              className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground"
+              className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-on-primary"
               data-testid="unread-notifications"
             >
               {unread > 99 ? '99+' : unread}
@@ -96,7 +91,9 @@ export function NotificationBell() {
                 {n.body && (
                   <span className="line-clamp-1 text-xs text-muted-foreground">{n.body}</span>
                 )}
-                <span className="text-xs text-muted-foreground">{ago(n.createdAt)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {relativeTime(n.createdAt, tz)}
+                </span>
               </DropdownMenuItem>
             ))}
           </div>

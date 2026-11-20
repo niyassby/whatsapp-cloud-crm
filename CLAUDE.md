@@ -474,7 +474,8 @@ The brief is `REDESIGN-PROMPT.md` (repo root; its own header says to keep it at 
 
 - Work happens on the branch `feat/ui-redesign` (created from `main` after UI-0 was approved).
 - UI-0 (audit and design plan) DONE and approved: `docs/ui/audit.md`, `docs/ui/design-plan.md`, `docs/ui/bundle-before.md`, before screenshots in `docs/ui/screens/ui0-before/`. No product code was changed.
-- UI-1 (foundations) code DONE, see "Design system" below. Screens after it: `docs/ui/screens/ui1/light-desktop/`.
+- UI-1 (foundations) DONE, see "Design system" below. Screens after it: `docs/ui/screens/ui1/light-desktop/`.
+- UI-2 (shell, navigation, auth) code DONE, see "App shell" below.
 - Screenshot harness: `playwright.ui.config.ts` and `e2e/ui/screens.spec.ts`. Run `pnpm db:demo` once, start the API and a **production** web (`pnpm --filter @wacrm/web exec next build` then `next start -p 3000`; `next dev` compiles too slowly on this PC and aborts navigations), then `UI_PHASE=<name> pnpm ui:screens` (add `-g "light desktop"` to run one of the four theme/size combinations, about 6 minutes each). Not part of `pnpm test:e2e`.
 - Rules that already apply to any web change: product name and logo only through one constant (to be created in UI-1), no hard-coded palette colors, statuses through one mapping, `dir="auto"` on message text and names.
 
@@ -495,6 +496,18 @@ The brief is `REDESIGN-PROMPT.md` (repo root; its own header says to keep it at 
   - Sections of a page are hairline-separated (`Section`), not cards inside cards.
 - Dev gallery: `/dev/gallery` renders every primitive and pattern (404 in production builds). It needs `next dev` to view, which is slow here (several minutes for the first compile).
 
+## App shell (UI-2)
+
+- Navigation is data: `apps/web/src/lib/navigation.ts` (`MAIN_NAV`, `SETTINGS_GROUPS`, `SECTION_TABS`, `breadcrumbsFor`). The sidebar, mobile bar, command palette, breadcrumbs, tabs and settings menu are all built from it, filtered by `permissions` (no `useCan` per link). A new page goes there, with its permission.
+- `components/app/app-shell.tsx` composes: `Sidebar` (collapsible to icons, state in localStorage `wacrm.sidebar.collapsed`; a drawer on phones), top bar (`Breadcrumbs`, bell, `UserMenu`), one banner stack, `SectionTabs` (Dashboard: Overview/Reports/Ad attribution; Contacts: All contacts/Segments; Campaigns: Broadcasts/Drip sequences), then the page. A phone gets `MobileBottomBar` (Inbox, Contacts, Campaigns, Dashboard, More); it hides while a conversation is open.
+- The inbox is a workbench: `/inbox` gets the content area with no padding, so the page uses `h-full`, not negative margins.
+- Banners: `components/app/banner.tsx` (`Banner`). Dismissible ones (`dismissKey`: verify email, trial reminder) remember it for the browser session only (sessionStorage); money, connection, call and impersonation banners are not dismissible.
+- Command palette (`command-palette.tsx`, Ctrl/Cmd+K, or the Search button): pages, settings pages, server-side contact search, create template or campaign, theme. `shortcuts.tsx`: `?` lists shortcuts; `g` then `i`/`c`/`t`/`d`/`w`/`s` navigate (1.5 s between keys, never inside inputs or dialogs, permission-checked).
+- User menu: availability stays a `menuitemcheckbox` (e2e relies on it), plus theme (light/dark/system) and shortcuts.
+- Auth pages: `(auth)/layout.tsx` is a split layout (form left, product sketch right from `lg`). The pages still render `Card`; the layout flattens those cards with child selectors, so do not style auth pages with cards of their own. The 2FA field strips non-digits (paste works) and submits at 6 digits.
+- e2e selectors the shell must keep: `navigation "Main"` with links Inbox, Campaigns, Dashboard, Wallet, Flows, Integrations, Settings; `navigation "Settings"`; button `Account menu`; `Switch workspace`; testids `unread-notifications`, `impersonation-banner`, `suspended-notice`.
+- Not done in UI-2: plan-locked items are not shown with a lock in the sidebar (needs the plan's feature list outside billing permissions), the Inbox item has no unread count (no API total; needs one), the `/partner` and `/admin` consoles keep their own shell until UI-5.
+
 ## UI decisions
 
 Add one line per decision: date, decision, reason.
@@ -505,6 +518,8 @@ Add one line per decision: date, decision, reason.
 - 2026-11-19: Borders split into `border` (hairline, decorative) and `border-strong` (control boundaries, at least 3:1), so inputs meet WCAG 1.4.11 without heavy dividers everywhere.
 - 2026-11-19: Dates use a fixed en-GB locale with a 12-hour clock ("12 Nov 2026", "6:56 pm"). Reason: the same instant reads the same on every browser and server and client renders match; the org time zone decides the day.
 - 2026-11-19: `cmdk` added as a dependency (needed by shadcn's `command`; the brief allows it for the palette).
+- 2026-11-20: Section tabs (Overview/Reports/Ad attribution, All contacts/Segments, Broadcasts/Drip sequences) are rendered by the shell from `SECTION_TABS`, not by each page. Reason: URLs stay the same, no page edits, and the sidebar stays at eight items.
+- 2026-11-20: Settings entry in the sidebar links to `/settings` (the existing redirect) and the settings menu lists "Numbers" for `/settings/whatsapp` and "Plan and billing" for `/settings/billing`. Reason: the redirect keeps working for every role, and the labels follow the design plan.
 
 ## Troubleshooting
 

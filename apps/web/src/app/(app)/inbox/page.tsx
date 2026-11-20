@@ -21,8 +21,8 @@ export default function InboxPage() {
   );
 
   return (
-    // Cancels the shell's padding: the inbox fills the whole content area.
-    <div className="-m-6 flex h-[calc(100%+3rem)] min-h-0">
+    // The shell gives the inbox the whole content area (no padding).
+    <div className="flex h-full min-h-0">
       <div
         className={cn(
           'w-full shrink-0 border-r md:flex md:w-80 md:flex-col',

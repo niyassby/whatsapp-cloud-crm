@@ -2,9 +2,10 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import type { AuthTokensResponse, MeResponse } from '@wacrm/shared';
+import { Building2 } from 'lucide-react';
 import { useState } from 'react';
+import { EmptyState } from '@/components/patterns/states';
 import { Button } from '@/components/ui/button';
-import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { api, setSession } from '@/lib/api';
 import { handleApiError } from '@/lib/forms';
 import { CreateOrgDialog } from './create-org-dialog';
@@ -26,30 +27,31 @@ export function NoOrg({ me }: { me: MeResponse }) {
   };
 
   return (
-    <Card className="mx-auto mt-10 max-w-md">
-      <CardHeader>
-        <CardTitle>
-          {me.orgs.length ? 'Choose a workspace' : 'You are not in a workspace'}
-        </CardTitle>
-        <CardDescription>
-          {me.orgs.length
+    <>
+      <EmptyState
+        icon={Building2}
+        title={me.orgs.length ? 'Choose a workspace' : 'You are not in a workspace'}
+        description={
+          me.orgs.length
             ? 'Pick a workspace to continue.'
-            : 'Create a workspace, or ask a teammate to invite you to theirs.'}
-        </CardDescription>
-      </CardHeader>
-      <CardFooter className="flex flex-col items-stretch gap-2">
-        {me.orgs.map((org) => (
-          <Button key={org.id} variant="outline" onClick={() => void switchTo(org.id)}>
-            {org.name}
-          </Button>
-        ))}
-        <Button onClick={() => setCreating(true)}>Create a workspace</Button>
-      </CardFooter>
+            : 'Create a workspace, or ask a teammate to invite you to theirs.'
+        }
+        action={
+          <div className="flex w-full max-w-xs flex-col gap-2">
+            {me.orgs.map((org) => (
+              <Button key={org.id} variant="secondary" onClick={() => void switchTo(org.id)}>
+                {org.name}
+              </Button>
+            ))}
+            <Button onClick={() => setCreating(true)}>Create a workspace</Button>
+          </div>
+        }
+      />
       <CreateOrgDialog
         open={creating}
         onOpenChange={setCreating}
         onCreated={(id) => void switchTo(id)}
       />
-    </Card>
+    </>
   );
 }

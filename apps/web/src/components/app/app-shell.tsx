@@ -1,132 +1,130 @@
 'use client';
 
-import { Permission } from '@wacrm/shared';
-import {
-  ChartColumn,
-  ChartLine,
-  FileText,
-  Inbox,
-  Megaphone,
-  Plug,
-  MessageCircle,
-  Settings,
-  Users,
-  Wallet,
-  Workflow,
-} from 'lucide-react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { Building2, Menu, Search } from 'lucide-react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useCallback, useState, type ReactNode } from 'react';
+import { CallBar } from '@/components/inbox/call-bar';
+import { EmptyState } from '@/components/patterns/states';
+import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
+import { MAIN_NAV, SETTINGS_GROUPS } from '@/lib/navigation';
 import { useMe } from '@/lib/queries';
 import { cn } from '@/lib/utils';
-import { CallBar } from '@/components/inbox/call-bar';
+import { CommandPalette } from './command-palette';
 import { ImpersonationBanner } from './impersonation-banner';
 import { LowBalanceBanner } from './low-balance-banner';
+import { MobileBottomBar } from './mobile-nav';
 import { NoOrg } from './no-org';
 import { NotificationBell } from './notification-bell';
 import { ReconnectBanner } from './reconnect-banner';
-import { OrgSwitcher } from './org-switcher';
+import { Breadcrumbs, SectionTabs } from './section-bar';
+import { ShortcutsDialog, useGlobalShortcuts } from './shortcuts';
+import { Sidebar, useSidebarCollapsed } from './sidebar';
 import { TrialBanner } from './trial-banner';
 import { UserMenu } from './user-menu';
 import { VerifyEmailBanner } from './verify-email-banner';
 
-const NAV: {
-  href: string;
-  label: string;
-  icon: typeof Inbox;
-  soon?: boolean;
-  permission?: Permission;
-}[] = [
-  {
-    href: '/dashboard',
-    label: 'Dashboard',
-    icon: ChartLine,
-    permission: Permission.ANALYTICS_READ,
-  },
-  { href: '/reports', label: 'Reports', icon: ChartColumn, permission: Permission.ANALYTICS_READ },
-  { href: '/inbox', label: 'Inbox', icon: Inbox },
-  { href: '/contacts', label: 'Contacts', icon: Users },
-  { href: '/templates', label: 'Templates', icon: FileText },
-  {
-    href: '/campaigns',
-    label: 'Campaigns',
-    icon: Megaphone,
-    permission: Permission.CAMPAIGNS_MANAGE,
-  },
-  { href: '/flows', label: 'Flows', icon: Workflow, permission: Permission.FLOWS_MANAGE },
-  {
-    href: '/integrations',
-    label: 'Integrations',
-    icon: Plug,
-    permission: Permission.INTEGRATIONS_MANAGE,
-  },
-  { href: '/wallet', label: 'Wallet', icon: Wallet, permission: Permission.WALLET_READ },
-  { href: '/settings', label: 'Settings', icon: Settings },
-];
-
+/**
+ * The frame around every workspace page: collapsible sidebar (a drawer and a bottom bar on
+ * phones), top bar with breadcrumbs, one banner stack, section tabs, and the page itself.
+ * The inbox is a workbench and fills the content area edge to edge.
+ */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const inThread = Boolean(useSearchParams().get('c'));
   const me = useMe();
+  const [collapsed, toggleCollapsed] = useSidebarCollapsed();
+  const [drawer, setDrawer] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
   // Banners ask the API about the workspace, which a suspended one refuses.
   const usable = Boolean(me.data?.currentOrg) && !me.data?.currentOrg?.suspended;
+  const workbench = pathname.startsWith('/inbox');
+  // On a phone the thread takes the whole screen, so the bottom bar steps aside.
+  const hideBottomBar = workbench && inThread;
+
+  const allowedHrefs = useCallback(
+    (href: string) => {
+      const perms = me.data?.permissions ?? [];
+      const item =
+        MAIN_NAV.find((n) => n.href === href) ??
+        SETTINGS_GROUPS.flatMap((g) => g.items).find((i) => i.href === href);
+      return !item?.permission || perms.includes(item.permission);
+    },
+    [me.data?.permissions],
+  );
+  const openPalette = useCallback(() => setPalette(true), []);
+  const openShortcuts = useCallback(() => setShortcuts(true), []);
+  useGlobalShortcuts({ onPalette: openPalette, onShortcuts: openShortcuts, allowed: allowedHrefs });
 
   return (
-    <div className="flex h-screen">
-      <aside className="hidden w-60 shrink-0 flex-col border-r bg-sidebar md:flex">
-        {/* TODO(branding): partner logo/name plugs in here. */}
-        <div className="flex h-14 items-center gap-2 border-b px-4 font-semibold">
-          <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <MessageCircle className="size-4" aria-hidden />
-          </span>
-          WhatsApp CRM
-        </div>
-        <nav className="flex flex-1 flex-col gap-1 p-2" aria-label="Main">
-          {NAV.filter((n) => !n.permission || me.data?.permissions.includes(n.permission)).map(
-            ({ href, label, icon: Icon, soon }) => {
-              const active = pathname === href || pathname.startsWith(`${href}/`);
-              return soon ? (
-                <span
-                  key={href}
-                  className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground/60"
-                  aria-disabled
-                >
-                  <Icon className="size-4" aria-hidden /> {label}
-                  <span className="ml-auto text-[10px] uppercase tracking-wide">Soon</span>
-                </span>
-              ) : (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors hover:bg-sidebar-accent',
-                    active && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
-                  )}
-                >
-                  <Icon className="size-4" aria-hidden /> {label}
-                </Link>
-              );
-            },
-          )}
-        </nav>
+    <div className="flex h-dvh">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-surface-raised px-3 py-2 text-sm shadow-overlay focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to content
+      </a>
+
+      <aside
+        className="hidden shrink-0 border-r bg-surface transition-[width] duration-[var(--duration-base)] md:block"
+        style={{ width: collapsed ? 'var(--sidebar-width-collapsed)' : 'var(--sidebar-width)' }}
+      >
+        <Sidebar
+          me={me.data}
+          collapsed={collapsed}
+          onToggleCollapsed={toggleCollapsed}
+          onOpenPalette={openPalette}
+          onOpenShortcuts={openShortcuts}
+        />
       </aside>
 
+      <Sheet open={drawer} onOpenChange={setDrawer}>
+        <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 p-0 md:hidden">
+          <SheetTitle className="sr-only">Menu</SheetTitle>
+          <SheetDescription className="sr-only">Pages in this workspace</SheetDescription>
+          <Sidebar
+            me={me.data}
+            onOpenPalette={openPalette}
+            onOpenShortcuts={openShortcuts}
+            onNavigate={() => setDrawer(false)}
+          />
+        </SheetContent>
+      </Sheet>
+
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between gap-4 border-b px-4">
-          {!me.data ? (
-            <Skeleton className="h-8 w-40" />
-          ) : me.data.impersonation ? (
-            // No switching while inside someone else's workspace: leave it first.
-            <span className="truncate text-sm font-medium">{me.data.currentOrg?.name}</span>
-          ) : (
-            <OrgSwitcher me={me.data} />
-          )}
-          <div className="flex items-center gap-1">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-surface px-3 md:px-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden"
+            aria-label="Open menu"
+            onClick={() => setDrawer(true)}
+          >
+            <Menu aria-hidden />
+          </Button>
+          <Breadcrumbs />
+          <div className="ml-auto flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden"
+              aria-label="Search or jump to"
+              onClick={openPalette}
+            >
+              <Search aria-hidden />
+            </Button>
             {usable && <NotificationBell />}
-            {me.data ? <UserMenu me={me.data} /> : <Skeleton className="size-8 rounded-full" />}
+            {me.data ? (
+              <UserMenu me={me.data} onShortcuts={openShortcuts} />
+            ) : (
+              <Skeleton className="size-8 rounded-full" />
+            )}
           </div>
         </header>
+
+        {/* One stack for every notice, so they look and behave the same. */}
         {me.data?.impersonation && <ImpersonationBanner impersonation={me.data.impersonation} />}
         {me.data && !me.data.user.emailVerified && !me.data.impersonation && (
           <VerifyEmailBanner email={me.data.user.email} />
@@ -135,24 +133,41 @@ export function AppShell({ children }: { children: ReactNode }) {
         {usable && <TrialBanner />}
         {usable && <LowBalanceBanner />}
         {usable && <ReconnectBanner />}
-        <main className="min-h-0 flex-1 overflow-auto p-6">
+
+        {usable && <SectionTabs />}
+
+        <main
+          id="main"
+          tabIndex={-1}
+          className={cn(
+            'min-h-0 flex-1 outline-none',
+            workbench ? 'overflow-hidden p-0' : 'overflow-auto p-4 md:p-6',
+            // Room for the phone's bottom bar (56px) so nothing hides under it.
+            !hideBottomBar && workbench && 'max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))]',
+            !hideBottomBar && !workbench && 'max-md:pb-[calc(5rem+env(safe-area-inset-bottom))]',
+          )}
+        >
           {me.isPending ? (
             <Skeleton className="h-40 w-full" />
           ) : me.data && !me.data.currentOrg ? (
             <NoOrg me={me.data} />
           ) : me.data?.currentOrg?.suspended ? (
-            <div className="mx-auto max-w-lg py-16 text-center" data-testid="suspended-notice">
-              <h1 className="text-xl font-semibold">This workspace is suspended</h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {me.data.currentOrg.name} cannot be used for now. Nothing has been deleted. Contact
-                whoever manages your account to have it restored, or switch to another workspace.
-              </p>
+            <div data-testid="suspended-notice">
+              <EmptyState
+                icon={Building2}
+                title="This workspace is suspended"
+                description={`${me.data.currentOrg.name} cannot be used for now. Nothing has been deleted. Contact whoever manages your account to have it restored, or switch to another workspace.`}
+              />
             </div>
           ) : (
             children
           )}
         </main>
       </div>
+
+      {!hideBottomBar && <MobileBottomBar me={me.data} onMore={() => setDrawer(true)} />}
+      <CommandPalette open={palette} onOpenChange={setPalette} />
+      <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
     </div>
   );
 }

@@ -81,6 +81,8 @@ export function LoginForm() {
     }
   });
 
+  const codeField = mfa.register('code');
+
   if (mfaToken) {
     return (
       <Card>
@@ -95,9 +97,15 @@ export function LoginForm() {
               inputMode="numeric"
               autoComplete="one-time-code"
               autoFocus
-              maxLength={6}
               error={mfa.formState.errors.code?.message}
-              {...mfa.register('code')}
+              {...codeField}
+              onChange={(e) => {
+                // Accept a pasted "123 456" and send as soon as the sixth digit is in.
+                const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+                e.target.value = digits;
+                void codeField.onChange(e);
+                if (digits.length === 6) void onMfa();
+              }}
             />
           </CardContent>
           <CardFooter className="mt-6 flex flex-col gap-3">

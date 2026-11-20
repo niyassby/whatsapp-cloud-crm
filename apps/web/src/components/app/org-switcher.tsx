@@ -40,10 +40,12 @@ export function OrgSwitcher({ me }: { me: MeResponse }) {
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
-            className="max-w-64 justify-between gap-2 px-2"
+            className="w-full justify-between gap-2 px-2.5"
             aria-label="Switch workspace"
           >
-            <span className="truncate font-medium">{me.currentOrg?.name ?? 'No workspace'}</span>
+            <span className="truncate text-sm font-medium">
+              {me.currentOrg?.name ?? 'No workspace'}
+            </span>
             <ChevronsUpDown className="size-4 opacity-50" aria-hidden />
           </Button>
         </DropdownMenuTrigger>

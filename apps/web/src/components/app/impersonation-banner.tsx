@@ -6,13 +6,14 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { leaveImpersonation } from '@/lib/api';
 import { endImpersonation } from '@/lib/reseller';
+import { Banner } from './banner';
 
 const minutesLeft = (expiresAt: string) =>
   Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 60_000));
 
 /**
  * Always on screen while someone is inside a workspace they do not belong to, so it cannot be
- * mistaken for their own. Closes the view by itself when the time is up.
+ * mistaken for their own. Closes the view by itself when the time is up. Not dismissible.
  */
 export function ImpersonationBanner({
   impersonation,
@@ -33,28 +34,26 @@ export function ImpersonationBanner({
   }, [impersonation.expiresAt]);
 
   return (
-    <div
-      role="status"
-      data-testid="impersonation-banner"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-300 bg-amber-100 px-4 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+    <Banner
+      tone="danger"
+      icon={Eye}
+      testId="impersonation-banner"
+      action={
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={busy}
+          onClick={() => {
+            setBusy(true);
+            void endImpersonation();
+          }}
+        >
+          Exit workspace
+        </Button>
+      }
     >
-      <Eye className="size-4 shrink-0" aria-hidden />
-      <span>
-        You are viewing <strong>{impersonation.orgName}</strong> as an outside admin. What you do
-        here is recorded for its owners. {left} minute{left === 1 ? '' : 's'} left.
-      </span>
-      <Button
-        size="sm"
-        variant="outline"
-        className="ml-auto border-amber-400 bg-transparent hover:bg-amber-200 dark:border-amber-700 dark:hover:bg-amber-900"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          void endImpersonation();
-        }}
-      >
-        Exit workspace
-      </Button>
-    </div>
+      You are viewing <strong>{impersonation.orgName}</strong> as an outside admin. What you do here
+      is recorded for its owners. {left} minute{left === 1 ? '' : 's'} left.
+    </Banner>
   );
 }

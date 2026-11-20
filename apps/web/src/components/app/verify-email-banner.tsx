@@ -1,10 +1,12 @@
 'use client';
 
+import { MailWarning } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { handleApiError } from '@/lib/forms';
+import { Banner } from './banner';
 
 export function VerifyEmailBanner({ email }: { email: string }) {
   const [sending, setSending] = useState(false);
@@ -22,20 +24,22 @@ export function VerifyEmailBanner({ email }: { email: string }) {
   };
 
   return (
-    <div
-      role="status"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+    <Banner
+      icon={MailWarning}
+      dismissKey="verify-email"
+      action={
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto p-0 text-inherit underline"
+          loading={sending}
+          onClick={() => void resend()}
+        >
+          Resend email
+        </Button>
+      }
     >
-      <span>Confirm your email address ({email}) to keep your account secure.</span>
-      <Button
-        variant="link"
-        size="sm"
-        className="h-auto p-0 text-inherit underline"
-        disabled={sending}
-        onClick={() => void resend()}
-      >
-        {sending ? 'Sending…' : 'Resend email'}
-      </Button>
-    </div>
+      Confirm your email address ({email}) to keep your account secure.
+    </Banner>
   );
 }
