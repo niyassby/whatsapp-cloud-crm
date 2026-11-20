@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import { type ReactNode, useState } from 'react';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ApiError } from '@/lib/api';
 
 export function Providers({ children, nonce }: { children: ReactNode; nonce?: string }) {
@@ -26,7 +27,9 @@ export function Providers({ children, nonce }: { children: ReactNode; nonce?: st
       disableTransitionOnChange
       nonce={nonce}
     >
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <QueryClientProvider client={client}>
+        <TooltipProvider>{children}</TooltipProvider>
+      </QueryClientProvider>
     </ThemeProvider>
   );
 }

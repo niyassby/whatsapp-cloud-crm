@@ -7,6 +7,8 @@ import { EXTERNAL, PORTS, WEB_URL } from './e2e/support/config.mjs';
  */
 export default defineConfig({
   testDir: './e2e',
+  // The UI screenshot harness (pnpm ui:screens, playwright.ui.config.ts) needs a running stack.
+  testIgnore: '**/ui/**',
   // Next compiles each route on first visit in dev mode.
   timeout: 120_000,
   expect: { timeout: 20_000 },

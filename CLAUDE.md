@@ -472,15 +472,39 @@ Operator docs: `infra/deployment.md` (hosting, releases, zero-downtime migration
 
 The brief is `REDESIGN-PROMPT.md` (repo root; its own header says to keep it at `docs/ui/REDESIGN-PROMPT.md`). It runs in phases UI-0 to UI-5 under the same one-phase-then-stop rule as the build phases above.
 
-- UI-0 (audit and design plan) DONE, awaiting approval: `docs/ui/audit.md`, `docs/ui/design-plan.md`, `docs/ui/bundle-before.md`, before screenshots in `docs/ui/screens/ui0-before/`. No product code was changed.
+- Work happens on the branch `feat/ui-redesign` (created from `main` after UI-0 was approved).
+- UI-0 (audit and design plan) DONE and approved: `docs/ui/audit.md`, `docs/ui/design-plan.md`, `docs/ui/bundle-before.md`, before screenshots in `docs/ui/screens/ui0-before/`. No product code was changed.
+- UI-1 (foundations) code DONE, see "Design system" below. Screens after it: `docs/ui/screens/ui1/light-desktop/`.
 - Screenshot harness: `playwright.ui.config.ts` and `e2e/ui/screens.spec.ts`. Run `pnpm db:demo` once, start the API and a **production** web (`pnpm --filter @wacrm/web exec next build` then `next start -p 3000`; `next dev` compiles too slowly on this PC and aborts navigations), then `UI_PHASE=<name> pnpm ui:screens` (add `-g "light desktop"` to run one of the four theme/size combinations, about 6 minutes each). Not part of `pnpm test:e2e`.
 - Rules that already apply to any web change: product name and logo only through one constant (to be created in UI-1), no hard-coded palette colors, statuses through one mapping, `dir="auto"` on message text and names.
+
+## Design system (apps/web)
+
+- Tokens: `apps/web/src/app/globals.css` is the only place colors are defined (`:root` light, `.dark` dark, mapped to Tailwind in `@theme inline`). Use token classes: `bg-surface`, `bg-background`, `text-muted-foreground`, `text-subtle-foreground`, `border-border` (hairline), `border-border-strong` (control boundaries), `bg-primary text-on-primary`, `bg-accent-subtle text-primary` (selected), `bg-success-subtle text-success` (and `warning`, `danger`, `info`), `bg-bubble-in|out|note`, `shadow-overlay` (the only shadow, overlays only). The old shadcn names (`card`, `muted`, `accent`, `destructive`, `input`, `ring`, `sidebar-*`) still work and point at these tokens. **Never hard-code a color** (no `bg-emerald-500`, no hex in components); the three existing exceptions (chart series, template preview wallpaper, website-chat widget) are intentional.
+- Contrast: `apps/web/src/lib/design-tokens.ts` lists every foreground/background pair with its WCAG minimum; `design-tokens.test.ts` reads `globals.css` and fails if any pair drops under it, in both themes. Change a token, run `pnpm --filter @wacrm/web test`. The dev gallery shows the same table live.
+- Type: IBM Plex Sans and Mono plus script fallbacks (`app/fonts.ts`, Devanagari, Arabic, Malayalam, Tamil), self-hosted by `next/font` at build time (the build needs network access to fetch them; options must stay literals). Base 14px, `tnum` class for tabular numerals. Customer-written text gets `data-user-text dir="auto"`.
+- Radii: controls 6 (`rounded-md`), panels 10 (`rounded-lg`), dialogs and popovers 14 (`rounded-xl`). No shadow on panels.
+- Primitives: `components/ui` (shadcn, restyled). Added in UI-1: checkbox, switch, radio-group, textarea, popover, tooltip (provider in `Providers`), sheet, command (needs the `cmdk` package). After any `shadcn add`, check imports use `@/lib/utils`.
+- Patterns: `components/patterns`: `PageHeader`, `DataTable` (+ `Column`), `FilterBar`, `SavedViewMenu`, `EmptyState`, `ErrorState`, `PlanGate`, `StatusBadge`, `StatCard`/`MetricRow`, `UsageMeter`, `Money`, `RelativeTime`, `Section`, `FormSection` (sticky save bar and unsaved-changes guard), `ConfirmDialog`, `CopyField`, `SecretReveal`, `Stepper`, `KeyboardShortcutHint`. Helpers: `lib/status.ts` (words, tone and icon for every status), `lib/format.ts` (dates in the org time zone, fixed en-GB locale), `lib/errors.ts` (`describeError`: API error code to plain words), `lib/use-timezone.ts`, `lib/brand.ts` (product name; the one `TODO(branding)`).
+- Rules for every screen:
+  - Use `StatusBadge` for any status; add new statuses to `lib/status.ts`.
+  - Every list needs loading (skeleton), empty (first use and filtered), error (`ErrorState`), no-permission and plan-locked (`PlanGate`) states where they apply.
+  - Dates and times only through `lib/format.ts` or `RelativeTime`; money only through `Money` (micro-units).
+  - Confirmations use `ConfirmDialog`, never `window.confirm`; type-to-confirm for irreversible actions.
+  - Settings forms use `FormSection`; secrets shown once use `SecretReveal`.
+  - Sections of a page are hairline-separated (`Section`), not cards inside cards.
+- Dev gallery: `/dev/gallery` renders every primitive and pattern (404 in production builds). It needs `next dev` to view, which is slow here (several minutes for the first compile).
 
 ## UI decisions
 
 Add one line per decision: date, decision, reason.
 
 - 2026-11-19: UI-0 screenshots are taken from a production build against `pnpm db:demo` data. Reason: the seeded org is empty, and `next dev` aborts navigations while compiling routes.
+- 2026-11-19: Design plan approved. The five open questions were not answered, so the plan's defaults apply: product name stays "WhatsApp CRM" (in `lib/brand.ts`, easy to change), Reports and Ad attribution become Dashboard tabs in UI-2, Channels/WhatsApp tools/Privacy placed as in the plan, IBM Plex/Noto fonts, mobile bottom bar Inbox, Contacts, Campaigns, Dashboard, More, and Help opens the shortcuts dialog until a help URL exists. Reason: the user said "approve" without answering; each is cheap to change later.
+- 2026-11-19: The old shadcn variable names are kept as aliases of the new tokens instead of renaming every use. Reason: restyles all 126 files at once with no churn; new code uses the token names.
+- 2026-11-19: Borders split into `border` (hairline, decorative) and `border-strong` (control boundaries, at least 3:1), so inputs meet WCAG 1.4.11 without heavy dividers everywhere.
+- 2026-11-19: Dates use a fixed en-GB locale with a 12-hour clock ("12 Nov 2026", "6:56 pm"). Reason: the same instant reads the same on every browser and server and client renders match; the org time zone decides the day.
+- 2026-11-19: `cmdk` added as a dependency (needed by shadcn's `command`; the brief allows it for the palette).
 
 ## Troubleshooting
 

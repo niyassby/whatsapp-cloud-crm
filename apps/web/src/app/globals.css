@@ -3,95 +3,227 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* TODO(branding): per-partner theme tokens would override these variables later. */
+/*
+ * Design tokens. This file is the only place colors are defined (docs/ui/design-plan.md, section 2).
+ * Never hard-code a color in a component: use a token class (bg-surface, text-muted-foreground,
+ * bg-success-subtle text-success ...). The contrast of every pair is checked by
+ * src/lib/design-tokens.test.ts, which reads this file.
+ *
+ * TODO(branding): per-partner theme tokens would override these variables later.
+ */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.52 0.14 155);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.5 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.52 0.14 155);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-accent: oklch(0.95 0.02 155);
-  --sidebar-accent-foreground: oklch(0.3 0.08 155);
+  /* Surfaces */
+  --background: #f6f8fa;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --border: #dde3e9; /* hairline dividers (decorative) */
+  --border-strong: #79858f; /* control boundaries: inputs, checkboxes (3:1 or better) */
+
+  /* Text */
+  --foreground: #14191f;
+  --muted-foreground: #4d5a67;
+  --subtle-foreground: #657281;
+
+  /* Brand */
+  --primary: #0a6b5c;
+  --primary-hover: #085a4d;
+  --on-primary: #ffffff;
+  --accent-subtle: #e2f2ee;
+
+  /* Semantic: strong text on its subtle background */
+  --success: #16764a;
+  --success-subtle: #e3f4ea;
+  --warning: #8a5a00;
+  --warning-subtle: #fbf0d3;
+  --danger: #b42318;
+  --danger-subtle: #fce8e6;
+  --info: #1d5fc7;
+  --info-subtle: #e4eefc;
+  --on-danger: #ffffff;
+
+  /* WhatsApp */
+  --bubble-in: #ffffff;
+  --bubble-out: #d8f0e8;
+  --bubble-note: #fff3c4;
+  --bubble-note-foreground: #4a3800;
+
+  /* Neutral hover/fill used by menus, ghost buttons, table rows */
+  --muted: #edf1f4;
+  --hover: #edf1f4;
+
+  /* Overlay shadow: the only shadow in the system */
+  --shadow-overlay: 0 8px 24px -4px rgb(16 24 32 / 0.16), 0 2px 6px rgb(16 24 32 / 0.08);
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+
+  /* Layout */
+  --sidebar-width: 14.5rem;
+  --sidebar-width-collapsed: 3.5rem;
+
+  /* Chart (validated against both surfaces by the dataviz validator) */
+  --chart-1: #2a78d6;
+  --chart-2: #d95926;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.65 0.15 155);
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.65 0.15 155);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-accent: oklch(0.3 0.05 155);
-  --sidebar-accent-foreground: oklch(0.95 0.02 155);
+  --background: #0d1217;
+  --surface: #141a20;
+  --surface-raised: #1a222a;
+  --border: #26303a;
+  --border-strong: #6b7885;
+
+  --foreground: #e8edf1;
+  --muted-foreground: #a3afbb;
+  --subtle-foreground: #8a97a4;
+
+  --primary: #3cc2a8;
+  --primary-hover: #5cd3bc;
+  --on-primary: #04211c;
+  --accent-subtle: #10312b;
+
+  --success: #4cc38a;
+  --success-subtle: #12301f;
+  --warning: #e3b341;
+  --warning-subtle: #3a2f0f;
+  --danger: #f47067;
+  --danger-subtle: #3d1715;
+  --info: #6ca8ff;
+  --info-subtle: #14284a;
+  --on-danger: #1a0605;
+
+  --bubble-in: #1a222a;
+  --bubble-out: #14463d;
+  --bubble-note: #3a3010;
+  --bubble-note-foreground: #f2e3a8;
+
+  --muted: #1d262e;
+  --hover: #1d262e;
+
+  --shadow-overlay: 0 8px 24px -4px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.4);
+
+  --chart-1: #3987e5;
+  --chart-2: #eb6834;
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* Radii: controls 6, panels 10, dialogs and popovers 14 */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+
+  --font-sans:
+    var(--font-plex-sans), var(--font-plex-devanagari), var(--font-plex-arabic),
+    var(--font-noto-malayalam), var(--font-noto-tamil), system-ui, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
   --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-border-strong: var(--border-strong);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  --color-on-danger: var(--on-danger);
+  --color-bubble-in: var(--bubble-in);
+  --color-bubble-out: var(--bubble-out);
+  --color-bubble-note: var(--bubble-note);
+  --color-bubble-note-foreground: var(--bubble-note-foreground);
+  --color-muted: var(--muted);
+  --color-hover: var(--hover);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+
+  --z-sticky: 10;
+  --z-drawer: 30;
+  --z-overlay: 40;
+  --z-toast: 50;
+
+  /*
+   * Names the 15 shadcn components and ~110 pages already use. They point at the tokens above,
+   * so restyling a token restyles the whole app. Prefer the token names in new code.
+   */
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--surface-raised);
+  --color-popover-foreground: var(--foreground);
+  --color-primary-foreground: var(--on-primary);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--danger);
+  --color-input: var(--border-strong);
+  --color-ring: var(--primary);
+  --color-sidebar: var(--surface);
+  --color-sidebar-foreground: var(--foreground);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-accent: var(--accent-subtle);
+  --color-sidebar-accent-foreground: var(--primary);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  /* One focus ring for everything: 2px primary with a 2px offset (3:1 on both surfaces). */
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  /* Customer-written text can be in any script, left-to-right or right-to-left. */
+  [data-user-text] {
+    unicode-bidi: plaintext;
+    overflow-wrap: anywhere;
+  }
+  ::selection {
+    background: var(--accent-subtle);
+    color: var(--foreground);
+  }
+}
+
+@layer utilities {
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  .shadow-overlay {
+    box-shadow: var(--shadow-overlay);
+  }
+}
+
+/* Motion only answers an action; reduced motion removes it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
