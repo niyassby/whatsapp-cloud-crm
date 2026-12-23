@@ -1,5 +1,7 @@
 'use client';
 
+import { DateTimePicker } from '@/components/patterns/date-picker';
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   type CampaignDto,
@@ -16,7 +18,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { CampaignStatusBadge } from '@/components/campaigns/campaign-status';
 import { Stepper } from '@/components/patterns/stepper';
-import { FormField } from '@/components/form-field';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ConfirmDialog } from '@/components/patterns/confirm-dialog';
 import { Button } from '@/components/ui/button';
@@ -208,13 +209,10 @@ function Review({ campaign }: { campaign: CampaignDto }) {
           </div>
           {when === 'scheduled' && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
-                label="Date and time"
-                name="local-time"
-                type="datetime-local"
-                value={localTime}
-                onChange={(ev) => setLocalTime(ev.target.value)}
-              />
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="local-time">Date and time</Label>
+                <DateTimePicker id="local-time" value={localTime} onChange={setLocalTime} />
+              </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="campaign-zone">Time zone</Label>
                 <Select value={timezone} onValueChange={setTimezone}>
@@ -348,6 +346,9 @@ function Recipients({ id, live }: { id: string; live: boolean }) {
   const [status, setStatus] = useState<RecipientStatus | undefined>();
   const recipients = useCampaignRecipients(id, status);
   const rows = recipients.data?.pages.flatMap((p) => p.items) ?? [];
+  const view = useTableView(rows, {
+    searchText: (r) => `${r.contactName ?? ''} ${r.waId ?? ''} ${r.errorMessage ?? ''}`,
+  });
 
   // The list changes constantly during a send, so it refreshes slowly rather than on every batch.
   useEffect(() => {
@@ -389,42 +390,42 @@ function Recipients({ id, live }: { id: string; live: boolean }) {
             {recipients.isPending ? 'Loading…' : 'Nobody here yet.'}
           </p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Contact</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Details</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>
-                    <Link href={`/contacts/${r.contactId}`} className="hover:underline">
-                      {r.contactName ?? `+${r.waId}`}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{RECIPIENT_STATUS_LABELS[r.status]}</TableCell>
-                  <TableCell className="max-w-72 truncate text-muted-foreground">
-                    {r.skipReason
-                      ? SKIP_REASON_LABELS[r.skipReason as SkipReason]
-                      : (r.errorMessage ?? '')}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        {recipients.hasNextPage && (
-          <Button
-            variant="outline"
-            className="self-center"
-            disabled={recipients.isFetchingNextPage}
-            onClick={() => void recipients.fetchNextPage()}
+          <TableCard
+            view={view}
+            rows={rows}
+            searchPlaceholder="Search recipients"
+            noun="recipients"
+            hasMore={recipients.hasNextPage}
+            onLoadMore={() => void recipients.fetchNextPage()}
+            loadingMore={recipients.isFetchingNextPage}
           >
-            Load more
-          </Button>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Contact</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Details</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {view.rows.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell>
+                      <Link href={`/contacts/${r.contactId}`} className="hover:underline">
+                        {r.contactName ?? `+${r.waId}`}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{RECIPIENT_STATUS_LABELS[r.status]}</TableCell>
+                    <TableCell className="max-w-72 truncate text-muted-foreground">
+                      {r.skipReason
+                        ? SKIP_REASON_LABELS[r.skipReason as SkipReason]
+                        : (r.errorMessage ?? '')}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableCard>
         )}
       </CardContent>
     </Card>

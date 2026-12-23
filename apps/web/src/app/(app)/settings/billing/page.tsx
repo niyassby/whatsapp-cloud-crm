@@ -1,5 +1,6 @@
 'use client';
 
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   type BillingInterval,
@@ -344,6 +345,7 @@ function Profile({ summary, canManage }: { summary: BillingSummaryDto; canManage
 function Invoices() {
   const invoices = useInvoices();
   const rows = invoices.data?.pages.flatMap((p) => p.items) ?? [];
+  const view = useTableView(rows, { searchText: (i) => `${i.number} ${i.description}` });
   const download = (invoice: InvoiceDto) =>
     void apiDownload(`/billing/invoices/${invoice.id}/pdf`, `${invoice.number}.pdf`).catch(
       handleApiError,
@@ -360,48 +362,48 @@ function Invoices() {
             {invoices.isPending ? 'Loading…' : 'No invoices yet.'}
           </p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Number</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>For</TableHead>
-                <TableHead className="text-right">Tax</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((i) => (
-                <TableRow key={i.id}>
-                  <TableCell className="font-medium">{i.number}</TableCell>
-                  <TableCell>{dateText(i.issuedAt)}</TableCell>
-                  <TableCell>{i.description}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMoney(i.taxMicros, i.currency)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMoney(i.totalMicros, i.currency)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" onClick={() => download(i)}>
-                      Download PDF
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        {invoices.hasNextPage && (
-          <Button
-            variant="outline"
-            className="self-center"
-            disabled={invoices.isFetchingNextPage}
-            onClick={() => void invoices.fetchNextPage()}
+          <TableCard
+            view={view}
+            rows={rows}
+            searchPlaceholder="Search invoices"
+            noun="invoices"
+            hasMore={invoices.hasNextPage}
+            onLoadMore={() => void invoices.fetchNextPage()}
+            loadingMore={invoices.isFetchingNextPage}
           >
-            Load more
-          </Button>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Number</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>For</TableHead>
+                  <TableHead className="text-right">Tax</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {view.rows.map((i) => (
+                  <TableRow key={i.id}>
+                    <TableCell className="font-medium">{i.number}</TableCell>
+                    <TableCell>{dateText(i.issuedAt)}</TableCell>
+                    <TableCell>{i.description}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(i.taxMicros, i.currency)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(i.totalMicros, i.currency)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="sm" onClick={() => download(i)}>
+                        Download PDF
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableCard>
         )}
       </CardContent>
     </Card>

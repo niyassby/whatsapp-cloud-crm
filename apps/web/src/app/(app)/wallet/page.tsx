@@ -1,5 +1,7 @@
 'use client';
 
+import { DateRangePicker } from '@/components/patterns/date-picker';
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   decimalToMicros,
@@ -206,7 +208,13 @@ const AI_RATE_LABELS: Record<string, string> = {
 
 function Rates({ currency }: { currency: string }) {
   const rates = useRates();
-  if (!rates.data?.length) return null;
+  const rateRows = rates.data ?? [];
+  const view = useTableView(rateRows, {
+    searchText: (r) => (r.country === RATE_ANY_COUNTRY ? 'Other countries' : r.country),
+    filters: [{ id: 'category', label: 'Category', value: (r) => r.category }],
+    pageSize: 10,
+  });
+  if (!rateRows.length) return null;
   return (
     <Card>
       <CardHeader>
@@ -216,32 +224,31 @@ function Rates({ currency }: { currency: string }) {
           to customers are free.
         </CardDescription>
       </CardHeader>
-      <CardContent
-        className="max-h-72 overflow-y-auto"
-        tabIndex={0}
-        role="region"
-        aria-label="Prices by country and category"
-      >
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Country</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead className="text-right">Price</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rates.data.map((r) => (
-              <TableRow key={`${r.country}:${r.category}`}>
-                <TableCell>
-                  {r.country === RATE_ANY_COUNTRY ? 'Other countries' : r.country}
-                </TableCell>
-                <TableCell className="capitalize">{r.category}</TableCell>
-                <TableCell className="text-right">{formatMoney(r.rateMicros, currency)}</TableCell>
+      <CardContent>
+        <TableCard view={view} rows={rateRows} searchPlaceholder="Search countries" noun="prices">
+          <Table aria-label="Prices by country and category">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Country</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead className="text-right">Price</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {view.rows.map((r) => (
+                <TableRow key={`${r.country}:${r.category}`}>
+                  <TableCell>
+                    {r.country === RATE_ANY_COUNTRY ? 'Other countries' : r.country}
+                  </TableCell>
+                  <TableCell className="capitalize">{r.category}</TableCell>
+                  <TableCell className="text-right">
+                    {formatMoney(r.rateMicros, currency)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableCard>
       </CardContent>
     </Card>
   );
@@ -252,6 +259,12 @@ function Ledger({ currency }: { currency: string }) {
   const [type, setType] = useState<WalletEntryType>();
   const ledger = useLedger(type);
   const items = ledger.data?.pages.flatMap((p) => p.items) ?? [];
+  const view = useTableView(items, {
+    searchText: (e) =>
+      [ENTRY_LABELS[e.type], e.rate?.category, e.rate?.country, e.description]
+        .filter(Boolean)
+        .join(' '),
+  });
   const [from, setFrom] = useState(() => toDateInput(new Date(Date.now() - 30 * DAY)));
   const [to, setTo] = useState(() => toDateInput(new Date()));
   const [exporting, setExporting] = useState(false);
@@ -298,19 +311,15 @@ function Ledger({ currency }: { currency: string }) {
             </SelectContent>
           </Select>
           <div className="ml-auto flex flex-wrap items-end gap-2">
-            <FormField
-              label="From"
-              name="export-from"
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-            <FormField
-              label="To"
-              name="export-to"
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
+            <DateRangePicker
+              from={from}
+              to={to}
+              aria-label="Dates to export"
+              className="w-60"
+              onChange={(r) => {
+                setFrom(r.from);
+                setTo(r.to);
+              }}
             />
             <Button
               size="sm"
@@ -331,59 +340,57 @@ function Ledger({ currency }: { currency: string }) {
             compact
           />
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Details</TableHead>
-                <TableHead className="text-right">Amount</TableHead>
-                <TableHead className="text-right">Balance</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((e) => (
-                <TableRow key={e.id}>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">
-                    {formatDateTime(e.createdAt, tz)}
-                  </TableCell>
-                  <TableCell>{ENTRY_LABELS[e.type]}</TableCell>
-                  <TableCell className="max-w-64 truncate text-muted-foreground">
-                    {[
-                      e.rate?.category,
-                      e.rate?.country && e.rate.country !== RATE_ANY_COUNTRY
-                        ? e.rate.country
-                        : null,
-                      e.description,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </TableCell>
-                  <TableCell
-                    className={`tnum text-right ${e.amountMicros > 0 ? 'text-success' : ''}`}
-                  >
-                    {e.amountMicros > 0 ? '+' : ''}
-                    {formatMoney(e.amountMicros, currency)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {formatMoney(e.balanceAfterMicros, currency)}
-                  </TableCell>
+          <TableCard
+            view={view}
+            rows={items}
+            searchPlaceholder="Search entries"
+            noun="entries"
+            hasMore={ledger.hasNextPage}
+            onLoadMore={() => void ledger.fetchNextPage()}
+            loadingMore={ledger.isFetchingNextPage}
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Details</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="text-right">Balance</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        {ledger.hasNextPage && (
-          <div className="flex justify-center">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={ledger.isFetchingNextPage}
-              onClick={() => void ledger.fetchNextPage()}
-            >
-              Load more
-            </Button>
-          </div>
+              </TableHeader>
+              <TableBody>
+                {view.rows.map((e) => (
+                  <TableRow key={e.id}>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {formatDateTime(e.createdAt, tz)}
+                    </TableCell>
+                    <TableCell>{ENTRY_LABELS[e.type]}</TableCell>
+                    <TableCell className="max-w-64 truncate text-muted-foreground">
+                      {[
+                        e.rate?.category,
+                        e.rate?.country && e.rate.country !== RATE_ANY_COUNTRY
+                          ? e.rate.country
+                          : null,
+                        e.description,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </TableCell>
+                    <TableCell
+                      className={`tnum text-right ${e.amountMicros > 0 ? 'text-success' : ''}`}
+                    >
+                      {e.amountMicros > 0 ? '+' : ''}
+                      {formatMoney(e.amountMicros, currency)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatMoney(e.balanceAfterMicros, currency)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableCard>
         )}
       </CardContent>
     </Card>

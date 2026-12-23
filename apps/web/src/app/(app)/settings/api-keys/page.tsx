@@ -1,5 +1,6 @@
 'use client';
 
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQueryClient } from '@tanstack/react-query';
 import { useConfirm } from '@/components/patterns/confirm-provider';
 import {
@@ -130,6 +131,11 @@ export default function ApiKeysPage() {
   const queryClient = useQueryClient();
   const canManage = useCan(Permission.API_KEYS_MANAGE);
   const keys = useApiKeys();
+  const keyRows = keys.data ?? [];
+  const view = useTableView(keyRows, {
+    searchText: (k) => `${k.name} ${k.prefix}`,
+    filters: [{ id: 'state', label: 'State', value: (k) => keyState(k).label }],
+  });
   const [creating, setCreating] = useState(false);
   const [shown, setShown] = useState<string | null>(null);
 
@@ -182,41 +188,43 @@ export default function ApiKeysPage() {
           ) : !keys.data?.length ? (
             <p className="text-sm text-muted-foreground">No API keys yet.</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Key</TableHead>
-                  <TableHead>Access</TableHead>
-                  <TableHead>Last used</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {keys.data.map((k) => {
-                  const state = keyState(k);
-                  return (
-                    <TableRow key={k.id}>
-                      <TableCell className="font-medium">
-                        {k.name} {!state.live && <Badge variant="outline">{state.label}</Badge>}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">wak_{k.prefix}_…</TableCell>
-                      <TableCell>
-                        {k.scopes.length} permission{k.scopes.length === 1 ? '' : 's'}
-                      </TableCell>
-                      <TableCell>{dateText(k.lastUsedAt)}</TableCell>
-                      <TableCell className="text-right">
-                        {state.live && (
-                          <Button variant="ghost" size="sm" onClick={() => void revoke(k)}>
-                            Revoke
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <TableCard view={view} rows={keyRows} searchPlaceholder="Search keys" noun="keys">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Key</TableHead>
+                    <TableHead>Access</TableHead>
+                    <TableHead>Last used</TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {view.rows.map((k) => {
+                    const state = keyState(k);
+                    return (
+                      <TableRow key={k.id}>
+                        <TableCell className="font-medium">
+                          {k.name} {!state.live && <Badge variant="outline">{state.label}</Badge>}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">wak_{k.prefix}_…</TableCell>
+                        <TableCell>
+                          {k.scopes.length} permission{k.scopes.length === 1 ? '' : 's'}
+                        </TableCell>
+                        <TableCell>{dateText(k.lastUsedAt)}</TableCell>
+                        <TableCell className="text-right">
+                          {state.live && (
+                            <Button variant="ghost" size="sm" onClick={() => void revoke(k)}>
+                              Revoke
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </TableCard>
           )}
         </CardContent>
       </Card>

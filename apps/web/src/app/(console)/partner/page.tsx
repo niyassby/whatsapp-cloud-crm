@@ -1,5 +1,6 @@
 'use client';
 
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQueryClient } from '@tanstack/react-query';
 import { useConfirm } from '@/components/patterns/confirm-provider';
 import {
@@ -376,6 +377,24 @@ function Clients({ partner }: { partner: PartnerDto }) {
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const clients = useClients();
+  const clientRows = clients.data ?? [];
+  const clientView = useTableView(clientRows, {
+    searchText: (c) => `${c.name} ${c.slug} ${c.ownerEmail ?? ''}`,
+    filters: [
+      {
+        id: 'plan',
+        label: 'Plan',
+        value: (c) => c.planName ?? '',
+        optionLabel: (v) => v || 'No plan',
+      },
+      {
+        id: 'status',
+        label: 'Status',
+        value: (c) => c.status,
+        optionLabel: (v) => (v === 'suspended' ? 'Suspended' : 'Active'),
+      },
+    ],
+  });
   const plans = usePartnerPlans();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<ClientDto | null>(null);
@@ -437,89 +456,96 @@ function Clients({ partner }: { partner: PartnerDto }) {
             No clients yet. Create a workspace and its owner is invited by email.
           </p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Workspace</TableHead>
-                <TableHead>Plan</TableHead>
-                <TableHead className="text-right">Wallet</TableHead>
-                <TableHead>Seats / numbers / contacts</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {clients.data.map((c) => (
-                <TableRow key={c.id} data-testid={`client-${c.name}`}>
-                  <TableCell>
-                    <div className="font-medium">
-                      {c.name}{' '}
-                      {c.status === 'suspended' && <Badge variant="destructive">Suspended</Badge>}
-                    </div>
-                    <div className="text-xs text-muted-foreground">{c.ownerEmail}</div>
-                  </TableCell>
-                  <TableCell>{c.planName ?? 'None'}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMoney(c.balanceMicros, c.currency)}
-                  </TableCell>
-                  <TableCell className="tabular-nums">
-                    {PLAN_LIMITS.map((l) => limitText(c.limits[l])).join(' / ')}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label={`Actions for ${c.name}`}>
-                          <MoreHorizontal className="size-4" aria-hidden />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setViewing(c)}>
-                          View workspace
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => setCrediting(c)}>
-                          Add funds
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => setEditing(c)}>
-                          Edit plan and limits
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => resend(c)}>
-                          Invite an owner
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        {c.status === 'active' ? (
-                          <DropdownMenuItem
-                            onSelect={() =>
-                              void act(
-                                `/partner/clients/${c.id}/suspend`,
-                                'POST',
-                                `${c.name} suspended`,
-                              )
-                            }
-                          >
-                            Suspend
-                          </DropdownMenuItem>
-                        ) : (
-                          <DropdownMenuItem
-                            onSelect={() =>
-                              void act(
-                                `/partner/clients/${c.id}/resume`,
-                                'POST',
-                                `${c.name} restored`,
-                              )
-                            }
-                          >
-                            Restore access
-                          </DropdownMenuItem>
-                        )}
-                        <DropdownMenuItem variant="destructive" onSelect={() => remove(c)}>
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
+          <TableCard
+            view={clientView}
+            rows={clientRows}
+            searchPlaceholder="Search clients"
+            noun="clients"
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Workspace</TableHead>
+                  <TableHead>Plan</TableHead>
+                  <TableHead className="text-right">Wallet</TableHead>
+                  <TableHead>Seats / numbers / contacts</TableHead>
+                  <TableHead />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {clientView.rows.map((c) => (
+                  <TableRow key={c.id} data-testid={`client-${c.name}`}>
+                    <TableCell>
+                      <div className="font-medium">
+                        {c.name}{' '}
+                        {c.status === 'suspended' && <Badge variant="destructive">Suspended</Badge>}
+                      </div>
+                      <div className="text-xs text-muted-foreground">{c.ownerEmail}</div>
+                    </TableCell>
+                    <TableCell>{c.planName ?? 'None'}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(c.balanceMicros, c.currency)}
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {PLAN_LIMITS.map((l) => limitText(c.limits[l])).join(' / ')}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label={`Actions for ${c.name}`}>
+                            <MoreHorizontal className="size-4" aria-hidden />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setViewing(c)}>
+                            View workspace
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => setCrediting(c)}>
+                            Add funds
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => setEditing(c)}>
+                            Edit plan and limits
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => resend(c)}>
+                            Invite an owner
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          {c.status === 'active' ? (
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                void act(
+                                  `/partner/clients/${c.id}/suspend`,
+                                  'POST',
+                                  `${c.name} suspended`,
+                                )
+                              }
+                            >
+                              Suspend
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                void act(
+                                  `/partner/clients/${c.id}/resume`,
+                                  'POST',
+                                  `${c.name} restored`,
+                                )
+                              }
+                            >
+                              Restore access
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem variant="destructive" onSelect={() => remove(c)}>
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableCard>
         )}
       </CardContent>
       <ClientDialog
@@ -553,6 +579,18 @@ function Clients({ partner }: { partner: PartnerDto }) {
 function Ledger({ currency }: { currency: string }) {
   const ledger = usePartnerLedger();
   const rows = ledger.data?.pages.flatMap((p) => p.items) ?? [];
+  const view = useTableView(rows, {
+    searchText: (r) => r.orgName ?? '',
+    filters: [
+      {
+        id: 'type',
+        label: 'Type',
+        value: (r) => r.type,
+        optionLabel: (v) => LEDGER_LABELS[v] ?? v,
+      },
+      { id: 'client', label: 'Client', value: (r) => r.orgName ?? 'Deleted workspace' },
+    ],
+  });
   const money = (micros: number) => formatMoney(micros, currency);
   return (
     <Card>
@@ -569,44 +607,46 @@ function Ledger({ currency }: { currency: string }) {
         ) : rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing yet.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Client</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead className="text-right">Wholesale</TableHead>
-                <TableHead className="text-right">Client price</TableHead>
-                <TableHead className="text-right">Margin</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>{dateText(r.createdAt)}</TableCell>
-                  <TableCell>{r.orgName ?? 'Deleted workspace'}</TableCell>
-                  <TableCell>{LEDGER_LABELS[r.type] ?? r.type}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {money(r.wholesaleMicros)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{money(r.retailMicros)}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {money(r.commissionMicros)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        {ledger.hasNextPage && (
-          <Button
-            variant="outline"
-            className="self-center"
-            disabled={ledger.isFetchingNextPage}
-            onClick={() => void ledger.fetchNextPage()}
+          <TableCard
+            view={view}
+            rows={rows}
+            searchPlaceholder="Search clients"
+            noun="entries"
+            hasMore={ledger.hasNextPage}
+            onLoadMore={() => void ledger.fetchNextPage()}
+            loadingMore={ledger.isFetchingNextPage}
           >
-            Load more
-          </Button>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead className="text-right">Wholesale</TableHead>
+                  <TableHead className="text-right">Client price</TableHead>
+                  <TableHead className="text-right">Margin</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {view.rows.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell>{dateText(r.createdAt)}</TableCell>
+                    <TableCell>{r.orgName ?? 'Deleted workspace'}</TableCell>
+                    <TableCell>{LEDGER_LABELS[r.type] ?? r.type}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {money(r.wholesaleMicros)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {money(r.retailMicros)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {money(r.commissionMicros)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableCard>
         )}
       </CardContent>
     </Card>
@@ -615,6 +655,18 @@ function Ledger({ currency }: { currency: string }) {
 
 function Statements() {
   const statements = usePartnerStatements();
+  const statementRows = statements.data ?? [];
+  const view = useTableView(statementRows, {
+    searchText: (s) => s.period,
+    filters: [
+      {
+        id: 'status',
+        label: 'Status',
+        value: (s) => s.status,
+        optionLabel: (v) => (v === 'paid' ? 'Paid' : 'Awaiting payment'),
+      },
+    ],
+  });
   return (
     <Card>
       <CardHeader>
@@ -631,44 +683,51 @@ function Statements() {
             Your first statement appears after the end of your first month.
           </p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Month</TableHead>
-                <TableHead className="text-right">Usage</TableHead>
-                <TableHead className="text-right">Plans</TableHead>
-                <TableHead className="text-right">Total due</TableHead>
-                <TableHead className="text-right">Your margin</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {statements.data.map((s) => (
-                <TableRow key={s.id}>
-                  <TableCell className="font-medium">{s.period}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMoney(s.usageWholesaleMicros, s.currency)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMoney(s.planFeesWholesaleMicros, s.currency)}
-                  </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
-                    {formatMoney(s.totalDueMicros, s.currency)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMoney(s.commissionMicros, s.currency)}
-                  </TableCell>
-                  <TableCell>
-                    {s.status === 'paid' ? (
-                      <Badge variant="secondary">Paid {s.paidAt ? dateText(s.paidAt) : ''}</Badge>
-                    ) : (
-                      <Badge variant="outline">Awaiting payment</Badge>
-                    )}
-                  </TableCell>
+          <TableCard
+            view={view}
+            rows={statementRows}
+            searchPlaceholder="Search months"
+            noun="statements"
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Month</TableHead>
+                  <TableHead className="text-right">Usage</TableHead>
+                  <TableHead className="text-right">Plans</TableHead>
+                  <TableHead className="text-right">Total due</TableHead>
+                  <TableHead className="text-right">Your margin</TableHead>
+                  <TableHead>Status</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {view.rows.map((s) => (
+                  <TableRow key={s.id}>
+                    <TableCell className="font-medium">{s.period}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(s.usageWholesaleMicros, s.currency)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(s.planFeesWholesaleMicros, s.currency)}
+                    </TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">
+                      {formatMoney(s.totalDueMicros, s.currency)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(s.commissionMicros, s.currency)}
+                    </TableCell>
+                    <TableCell>
+                      {s.status === 'paid' ? (
+                        <Badge variant="secondary">Paid {s.paidAt ? dateText(s.paidAt) : ''}</Badge>
+                      ) : (
+                        <Badge variant="outline">Awaiting payment</Badge>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableCard>
         )}
       </CardContent>
     </Card>

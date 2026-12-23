@@ -15,7 +15,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { ErrorState } from './states';
+import { EmptyState, ErrorState } from './states';
+import { type TableFilter, TablePagination, TableToolbar, useTableView } from './table-view';
 
 export interface Column<T> {
   id: string;
@@ -34,9 +35,11 @@ export interface Column<T> {
 type Density = 'compact' | 'comfortable';
 
 /**
- * The one table. Sticky header, sortable columns, column visibility, density, row selection with a
- * bulk action bar, cursor "Load more", skeleton/empty/error states, and optional virtualization
- * for long lists (set `virtualize` and give the table a `height`).
+ * The one table. Sticky header, sortable columns, column visibility, density, search and select
+ * filters (`searchText`, `filters`), pages with rows-per-page (cursor lists load more from the
+ * pager), row selection with a bulk action bar, skeleton/empty/error states, and optional
+ * virtualization for long lists (set `virtualize` and give the table a `height`; it scrolls
+ * instead of paging).
  *
  * Money and counts: put `tnum` and `align: 'right'` on the column. The caller owns data fetching.
  */
@@ -62,6 +65,11 @@ export function DataTable<T>({
   toolbar,
   defaultDensity = 'compact',
   className,
+  searchText,
+  searchPlaceholder,
+  filters,
+  pageSize = 25,
+  noun,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -89,6 +97,14 @@ export function DataTable<T>({
   toolbar?: ReactNode;
   defaultDensity?: Density;
   className?: string;
+  /** Text the built-in search box matches. Leave out when the page has its own search. */
+  searchText?: (row: T) => string;
+  searchPlaceholder?: string;
+  /** Select filters over the loaded rows. */
+  filters?: TableFilter<T>[];
+  pageSize?: number;
+  /** "templates", for the pager's count. */
+  noun?: string;
 }) {
   const [density, setDensity] = useState<Density>(defaultDensity);
   const [hidden, setHidden] = useState<Set<string>>(
@@ -120,21 +136,24 @@ export function DataTable<T>({
     });
   }, [rows, sort, columns]);
 
+  const view = useTableView(sorted, { searchText, filters, pageSize, paginate: !virtualize });
+  const shown = view.rows;
+
   const virtualizer = useVirtualizer({
-    count: virtualize ? sorted.length : 0,
+    count: virtualize ? shown.length : 0,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => (density === 'compact' ? 40 : 52),
     overscan: 8,
   });
 
   const rowPad = density === 'compact' ? 'py-2' : 'py-3.5';
-  const allSelected = sorted.length > 0 && sorted.every((r) => selected.has(rowKey(r)));
-  const someSelected = sorted.some((r) => selected.has(rowKey(r)));
+  const allSelected = shown.length > 0 && shown.every((r) => selected.has(rowKey(r)));
+  const someSelected = shown.some((r) => selected.has(rowKey(r)));
 
   const toggleAll = () => {
     const next = new Set(selected);
-    if (allSelected) sorted.forEach((r) => next.delete(rowKey(r)));
-    else sorted.forEach((r) => next.add(rowKey(r)));
+    if (allSelected) shown.forEach((r) => next.delete(rowKey(r)));
+    else shown.forEach((r) => next.add(rowKey(r)));
     onSelectionChange?.(next);
   };
   const toggleRow = (id: string) => {
@@ -209,7 +228,15 @@ export function DataTable<T>({
           </>
         ) : (
           <>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">{toolbar}</div>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              {toolbar}
+              <TableToolbar
+                view={view}
+                rows={sorted}
+                searchPlaceholder={searchPlaceholder}
+                className="min-w-0 flex-1"
+              />
+            </div>
             <div className="flex items-center gap-1">
               <Button
                 variant="ghost"
@@ -275,7 +302,7 @@ export function DataTable<T>({
                     <Checkbox
                       checked={allSelected ? true : someSelected ? 'indeterminate' : false}
                       onCheckedChange={toggleAll}
-                      aria-label="Select all loaded rows"
+                      aria-label="Select all rows on this page"
                     />
                   </th>
                 )}
@@ -335,9 +362,15 @@ export function DataTable<T>({
                     </td>
                   </tr>
                 ))
-              ) : sorted.length === 0 ? (
+              ) : shown.length === 0 ? (
                 <tr>
-                  <td colSpan={colSpan}>{empty}</td>
+                  <td colSpan={colSpan}>
+                    {view.active ? (
+                      <EmptyState variant="filtered" onClearFilters={view.clear} compact />
+                    ) : (
+                      empty
+                    )}
+                  </td>
                 </tr>
               ) : virtualize ? (
                 <>
@@ -347,7 +380,7 @@ export function DataTable<T>({
                     </tr>
                   )}
                   {items.map((v) => {
-                    const row = sorted[v.index];
+                    const row = shown[v.index];
                     return row === undefined ? null : renderRow(row, undefined, v.index);
                   })}
                   {padBottom > 0 && (
@@ -357,23 +390,35 @@ export function DataTable<T>({
                   )}
                 </>
               ) : (
-                sorted.map((r) => renderRow(r))
+                shown.map((r) => renderRow(r))
               )}
             </tbody>
           </table>
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
-        <span className="tnum" role="status">
-          {loading ? 'Loading…' : `${sorted.length} shown${hasMore ? ', more available' : ''}`}
-        </span>
-        {hasMore && (
-          <Button variant="secondary" size="sm" onClick={onLoadMore} loading={loadingMore}>
-            Load more
-          </Button>
-        )}
-      </div>
+      {virtualize ? (
+        <div className="flex items-center justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
+          <span className="tnum" role="status">
+            {loading ? 'Loading…' : `${shown.length} shown${hasMore ? ', more available' : ''}`}
+          </span>
+          {hasMore && (
+            <Button variant="secondary" size="sm" onClick={onLoadMore} loading={loadingMore}>
+              Load more
+            </Button>
+          )}
+        </div>
+      ) : (
+        !loading && (
+          <TablePagination
+            view={view}
+            hasMore={hasMore}
+            onLoadMore={onLoadMore}
+            loadingMore={loadingMore}
+            noun={noun}
+          />
+        )
+      )}
     </div>
   );
 }

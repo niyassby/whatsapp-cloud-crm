@@ -1,5 +1,6 @@
 'use client';
 
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQueryClient } from '@tanstack/react-query';
 import type { WebhookEventDto, WebhookEventStatus } from '@wacrm/shared';
 import { toast } from 'sonner';
@@ -31,6 +32,13 @@ export function WebhookEventsCard() {
   const queryClient = useQueryClient();
   const events = useWebhookEvents();
   const items = events.data?.pages.flatMap((p) => p.items) ?? [];
+  const view = useTableView(items, {
+    searchText: (e) => `${e.field ?? ''} ${e.error ?? ''}`,
+    filters: [
+      { id: 'status', label: 'Status', value: (e) => e.status },
+      { id: 'type', label: 'Type', value: (e) => e.field ?? 'unknown' },
+    ],
+  });
 
   const replay = async (event: WebhookEventDto) => {
     try {
@@ -66,7 +74,15 @@ export function WebhookEventsCard() {
             Nothing yet. Events appear here once a number is connected and receives a message.
           </p>
         ) : (
-          <>
+          <TableCard
+            view={view}
+            rows={items}
+            searchPlaceholder="Search events"
+            noun="events"
+            hasMore={events.hasNextPage}
+            onLoadMore={() => void events.fetchNextPage()}
+            loadingMore={events.isFetchingNextPage}
+          >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -79,7 +95,7 @@ export function WebhookEventsCard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((event) => (
+                {view.rows.map((event) => (
                   <TableRow key={event.id}>
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                       {new Date(event.receivedAt).toLocaleString()}
@@ -100,18 +116,7 @@ export function WebhookEventsCard() {
                 ))}
               </TableBody>
             </Table>
-            {events.hasNextPage && (
-              <div className="mt-4 flex justify-center">
-                <Button
-                  variant="outline"
-                  disabled={events.isFetchingNextPage}
-                  onClick={() => void events.fetchNextPage()}
-                >
-                  {events.isFetchingNextPage ? 'Loading…' : 'Load more'}
-                </Button>
-              </div>
-            )}
-          </>
+          </TableCard>
         )}
       </CardContent>
     </Card>

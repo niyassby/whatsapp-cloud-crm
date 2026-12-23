@@ -1,5 +1,6 @@
 'use client';
 
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQueryClient } from '@tanstack/react-query';
 import type { FlowDto } from '@wacrm/shared';
 import { Workflow } from 'lucide-react';
@@ -128,6 +129,23 @@ function ImportFlow() {
 export default function FlowsPage() {
   const flows = useFlows();
   const [creating, setCreating] = useState(false);
+  const flowRows = flows.data ?? [];
+  const view = useTableView(flowRows, {
+    searchText: (f) => f.name,
+    filters: [
+      {
+        id: 'trigger',
+        label: 'Trigger',
+        value: (f) => f.triggerType,
+        optionLabel: (v) => TRIGGER_LABELS[v as keyof typeof TRIGGER_LABELS] ?? v,
+      },
+      {
+        id: 'state',
+        label: 'State',
+        value: (f) => (!f.publishedVersion ? 'Draft' : f.active ? 'On' : 'Off'),
+      },
+    ],
+  });
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -163,32 +181,34 @@ export default function FlowsPage() {
               compact
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Starts on</TableHead>
-                  <TableHead>State</TableHead>
-                  <TableHead className="text-right">Running now</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {flows.data.map((flow) => (
-                  <TableRow key={flow.id}>
-                    <TableCell>
-                      <Link href={`/flows/${flow.id}`} className="font-medium hover:underline">
-                        {flow.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{TRIGGER_LABELS[flow.triggerType]}</TableCell>
-                    <TableCell>
-                      <FlowState flow={flow} />
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{flow.activeRuns}</TableCell>
+            <TableCard view={view} rows={flowRows} searchPlaceholder="Search flows" noun="flows">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Starts on</TableHead>
+                    <TableHead>State</TableHead>
+                    <TableHead className="text-right">Running now</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {view.rows.map((flow) => (
+                    <TableRow key={flow.id}>
+                      <TableCell>
+                        <Link href={`/flows/${flow.id}`} className="font-medium hover:underline">
+                          {flow.name}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{TRIGGER_LABELS[flow.triggerType]}</TableCell>
+                      <TableCell>
+                        <FlowState flow={flow} />
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{flow.activeRuns}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableCard>
           )}
         </CardContent>
       </Card>

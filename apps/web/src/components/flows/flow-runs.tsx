@@ -1,5 +1,6 @@
 'use client';
 
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQueryClient } from '@tanstack/react-query';
 import type { FlowRunDto } from '@wacrm/shared';
 import { useState } from 'react';
@@ -101,56 +102,68 @@ export function FlowRuns({ flowId }: { flowId: string }) {
   const runs = useFlowRuns(flowId);
   const [open, setOpen] = useState<string | null>(null);
   const items: FlowRunDto[] = runs.data?.pages.flatMap((p) => p.items) ?? [];
+  const view = useTableView(items, {
+    searchText: (r) => `${r.contact.name ?? ''} ${r.contact.waId ?? ''} ${r.currentNodeId ?? ''}`,
+    filters: [
+      {
+        id: 'status',
+        label: 'Status',
+        value: (r) => r.status,
+        optionLabel: (v) => RUN_STATUS_LABELS[v as FlowRunDto['status']] ?? v,
+      },
+    ],
+  });
   if (runs.isPending) return <Skeleton className="h-24 w-full" />;
   if (items.length === 0) {
     return <p className="py-6 text-center text-sm text-muted-foreground">No runs yet.</p>;
   }
   return (
     <>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Contact</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Step</TableHead>
-            <TableHead>Started</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((run) => (
-            <TableRow key={run.id}>
-              <TableCell>
-                <button
-                  type="button"
-                  className="text-left font-medium hover:underline"
-                  onClick={() => setOpen(run.id)}
-                >
-                  {run.contact.name ?? `+${run.contact.waId}`}
-                </button>
-              </TableCell>
-              <TableCell>
-                {RUN_STATUS_LABELS[run.status]}
-                {run.endReason ? (
-                  <span className="text-muted-foreground"> · {run.endReason}</span>
-                ) : null}
-              </TableCell>
-              <TableCell>
-                <code className="text-xs">{run.currentNodeId ?? '—'}</code>
-              </TableCell>
-              <TableCell>{when(run.startedAt)}</TableCell>
+      <TableCard
+        view={view}
+        rows={items}
+        searchPlaceholder="Search runs"
+        noun="runs"
+        hasMore={runs.hasNextPage}
+        onLoadMore={() => void runs.fetchNextPage()}
+        loadingMore={runs.isFetchingNextPage}
+      >
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Contact</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Step</TableHead>
+              <TableHead>Started</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      {runs.hasNextPage && (
-        <Button
-          variant="ghost"
-          onClick={() => void runs.fetchNextPage()}
-          disabled={runs.isFetchingNextPage}
-        >
-          Show older runs
-        </Button>
-      )}
+          </TableHeader>
+          <TableBody>
+            {view.rows.map((run) => (
+              <TableRow key={run.id}>
+                <TableCell>
+                  <button
+                    type="button"
+                    className="text-left font-medium hover:underline"
+                    onClick={() => setOpen(run.id)}
+                  >
+                    {run.contact.name ?? `+${run.contact.waId}`}
+                  </button>
+                </TableCell>
+                <TableCell>
+                  {RUN_STATUS_LABELS[run.status]}
+                  {run.endReason ? (
+                    <span className="text-muted-foreground"> · {run.endReason}</span>
+                  ) : null}
+                </TableCell>
+                <TableCell>
+                  <code className="text-xs">{run.currentNodeId ?? '—'}</code>
+                </TableCell>
+                <TableCell>{when(run.startedAt)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableCard>
       <RunDetail runId={open} onClose={() => setOpen(null)} />
     </>
   );

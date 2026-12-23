@@ -233,3 +233,60 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* The flow builder's canvas (React Flow) on the tokens above, in both themes. */
+.flow-canvas .react-flow {
+  --xy-background-color: var(--background);
+  --xy-background-pattern-dots-color: color-mix(in oklab, var(--border-strong) 45%, transparent);
+  --xy-edge-stroke: var(--border-strong);
+  --xy-edge-stroke-selected: var(--primary);
+  --xy-edge-stroke-width: 1.5;
+  --xy-connectionline-stroke: var(--primary);
+  --xy-connectionline-stroke-width: 2;
+  --xy-edge-label-background-color: var(--surface);
+  --xy-edge-label-color: var(--muted-foreground);
+  --xy-handle-border-color: var(--surface);
+  --xy-minimap-background-color: var(--surface);
+  --xy-minimap-mask-background-color: color-mix(in oklab, var(--background) 72%, transparent);
+  --xy-minimap-mask-stroke-color: var(--border-strong);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--hover);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: none;
+  --xy-selection-background-color: color-mix(in oklab, var(--primary) 8%, transparent);
+  --xy-selection-border: 1px dashed var(--primary);
+}
+.flow-canvas .react-flow__controls,
+.flow-canvas .react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 10px);
+}
+.flow-canvas .react-flow__controls-button {
+  width: 30px;
+  height: 30px;
+}
+.flow-canvas .react-flow__edge-textbg {
+  stroke: var(--border);
+}
+.flow-canvas .react-flow__edge-text {
+  font-size: 11px;
+  font-weight: 500;
+}
+.flow-canvas .react-flow__edge:hover .react-flow__edge-path,
+.flow-canvas .react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--primary);
+  stroke-width: 2;
+}
+.flow-canvas .react-flow__edge.selected .react-flow__edge-textbg {
+  stroke: var(--primary);
+}
+.flow-canvas .react-flow__node:focus-visible {
+  outline: none;
+}
+.flow-canvas .react-flow__node:focus-visible > div {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

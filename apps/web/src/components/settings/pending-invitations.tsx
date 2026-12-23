@@ -1,5 +1,6 @@
 'use client';
 
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQueryClient } from '@tanstack/react-query';
 import { canManageRole, type InvitationDto, type Role } from '@wacrm/shared';
 import { toast } from 'sonner';
@@ -21,6 +22,11 @@ import { queryKeys, useInvitations } from '@/lib/queries';
 export function PendingInvitations({ myRole }: { myRole: Role }) {
   const queryClient = useQueryClient();
   const invitations = useInvitations(true);
+  const rows = invitations.data ?? [];
+  const view = useTableView(rows, {
+    searchText: (i) => i.email,
+    filters: [{ id: 'role', label: 'Role', value: (i) => i.role }],
+  });
 
   const revoke = async (inv: InvitationDto) => {
     try {
@@ -40,40 +46,47 @@ export function PendingInvitations({ myRole }: { myRole: Role }) {
         <CardTitle>Pending invitations</CardTitle>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Expires</TableHead>
-              <TableHead className="w-24">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {invitations.data.map((inv) => (
-              <TableRow key={inv.id}>
-                <TableCell>{inv.email}</TableCell>
-                <TableCell>
-                  <Badge variant="outline" className="capitalize">
-                    {inv.role}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground">
-                  {new Date(inv.expiresAt).toLocaleDateString()}
-                </TableCell>
-                <TableCell>
-                  {canManageRole(myRole, inv.role) && (
-                    <Button variant="ghost" size="sm" onClick={() => void revoke(inv)}>
-                      Revoke
-                    </Button>
-                  )}
-                </TableCell>
+        <TableCard
+          view={view}
+          rows={rows}
+          searchPlaceholder="Search invitations"
+          noun="invitations"
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Email</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Expires</TableHead>
+                <TableHead className="w-24">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {view.rows.map((inv) => (
+                <TableRow key={inv.id}>
+                  <TableCell>{inv.email}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="capitalize">
+                      {inv.role}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {new Date(inv.expiresAt).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell>
+                    {canManageRole(myRole, inv.role) && (
+                      <Button variant="ghost" size="sm" onClick={() => void revoke(inv)}>
+                        Revoke
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableCard>
       </CardContent>
     </Card>
   );

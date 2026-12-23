@@ -1,5 +1,12 @@
 'use client';
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Permission, type PrivacyRequestDto, type PrivacySettingsDto } from '@wacrm/shared';
 import { useState } from 'react';
@@ -145,18 +152,21 @@ export default function PrivacySettingsPage() {
         <CardContent className="flex items-end gap-2">
           <div className="flex flex-col gap-1">
             <Label htmlFor="retention">Keep message content for</Label>
-            <select
-              id="retention"
-              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
-              value={s.messageRetentionDays?.toString() ?? ''}
-              onChange={(e) => retention.mutate(e.target.value ? Number(e.target.value) : null)}
+            <Select
+              value={s.messageRetentionDays?.toString() ?? 'keep'}
+              onValueChange={(v) => retention.mutate(v === 'keep' ? null : Number(v))}
             >
-              {RETENTION.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="retention" className="w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {RETENTION.map((r) => (
+                  <SelectItem key={r.value || 'keep'} value={r.value || 'keep'}>
+                    {r.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </CardContent>
       </Card>

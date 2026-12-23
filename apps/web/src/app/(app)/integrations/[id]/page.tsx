@@ -1,5 +1,6 @@
 'use client';
 
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IntegrationConnectionDto, IntegrationEventDto } from '@wacrm/shared';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -109,10 +110,30 @@ function EventRow({ event }: { event: IntegrationEventDto }) {
 function Events({ id }: { id: string }) {
   const events = useIntegrationEvents(id);
   const items = events.data?.pages.flatMap((p) => p.items) ?? [];
+  const view = useTableView(items, {
+    searchText: (e) => `${e.type ?? ''} ${e.error ?? ''}`,
+    filters: [
+      {
+        id: 'way',
+        label: 'Direction',
+        value: (e) => e.direction,
+        optionLabel: (v) => (v === 'inbound' ? 'In' : 'Out'),
+      },
+      { id: 'status', label: 'Status', value: (e) => e.status },
+    ],
+  });
   if (events.isPending) return <Skeleton className="h-24 w-full" />;
   if (items.length === 0) return <p className="text-sm text-muted-foreground">No events yet.</p>;
   return (
-    <>
+    <TableCard
+      view={view}
+      rows={items}
+      searchPlaceholder="Search events"
+      noun="events"
+      hasMore={events.hasNextPage}
+      onLoadMore={() => void events.fetchNextPage()}
+      loadingMore={events.isFetchingNextPage}
+    >
       <Table aria-label="Events">
         <TableHeader>
           <TableRow>
@@ -124,17 +145,12 @@ function Events({ id }: { id: string }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {items.map((e) => (
+          {view.rows.map((e) => (
             <EventRow key={e.id} event={e} />
           ))}
         </TableBody>
       </Table>
-      {events.hasNextPage && (
-        <Button variant="ghost" onClick={() => void events.fetchNextPage()}>
-          Show older events
-        </Button>
-      )}
-    </>
+    </TableCard>
   );
 }
 

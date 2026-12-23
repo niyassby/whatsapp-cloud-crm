@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { TableCard, useTableView } from '@/components/patterns/table-view';
+import { DateRangePicker } from '@/components/patterns/date-picker';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type AdminOrgDto,
@@ -245,6 +254,11 @@ function Staff({ partner, onClose }: { partner: PartnerDto | null; onClose: () =
 function Partners() {
   const act = useAct();
   const partners = useAdminPartners();
+  const partnerRows = partners.data ?? [];
+  const partnerView = useTableView(partnerRows, {
+    searchText: (p) => p.name,
+    filters: [{ id: 'currency', label: 'Currency', value: (p) => p.currency }],
+  });
   const [creating, setCreating] = useState(false);
   const [staffOf, setStaffOf] = useState<PartnerDto | null>(null);
 
@@ -274,60 +288,69 @@ function Partners() {
         ) : !partners.data?.length ? (
           <p className="text-sm text-muted-foreground">No partners yet.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Partner</TableHead>
-                <TableHead>Clients</TableHead>
-                <TableHead>Markup</TableHead>
-                <TableHead>Currency</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {partners.data.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell className="font-medium">
-                    {p.name}{' '}
-                    {p.status === 'suspended' && <Badge variant="destructive">Suspended</Badge>}
-                  </TableCell>
-                  <TableCell className="tabular-nums">
-                    {p.clientCount}
-                    {p.maxClients !== null ? ` of ${p.maxClients}` : ''}
-                  </TableCell>
-                  <TableCell className="tabular-nums">{percentOf(p.walletMarkupBps)}</TableCell>
-                  <TableCell>{p.currency}</TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label={`Actions for ${p.name}`}>
-                          <MoreHorizontal className="size-4" aria-hidden />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setStaffOf(p)}>Staff</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => setLimit(p)}>
-                          Change client limit
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onSelect={() =>
-                            void act(
-                              `/admin/partners/${p.id}`,
-                              'PATCH',
-                              { status: p.status === 'active' ? 'suspended' : 'active' },
-                              p.status === 'active' ? `${p.name} suspended` : `${p.name} restored`,
-                            )
-                          }
-                        >
-                          {p.status === 'active' ? 'Suspend console access' : 'Restore access'}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
+          <TableCard
+            view={partnerView}
+            rows={partnerRows}
+            searchPlaceholder="Search partners"
+            noun="partners"
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Partner</TableHead>
+                  <TableHead>Clients</TableHead>
+                  <TableHead>Markup</TableHead>
+                  <TableHead>Currency</TableHead>
+                  <TableHead />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {partnerView.rows.map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell className="font-medium">
+                      {p.name}{' '}
+                      {p.status === 'suspended' && <Badge variant="destructive">Suspended</Badge>}
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {p.clientCount}
+                      {p.maxClients !== null ? ` of ${p.maxClients}` : ''}
+                    </TableCell>
+                    <TableCell className="tabular-nums">{percentOf(p.walletMarkupBps)}</TableCell>
+                    <TableCell>{p.currency}</TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label={`Actions for ${p.name}`}>
+                            <MoreHorizontal className="size-4" aria-hidden />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setStaffOf(p)}>Staff</DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => setLimit(p)}>
+                            Change client limit
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              void act(
+                                `/admin/partners/${p.id}`,
+                                'PATCH',
+                                { status: p.status === 'active' ? 'suspended' : 'active' },
+                                p.status === 'active'
+                                  ? `${p.name} suspended`
+                                  : `${p.name} restored`,
+                              )
+                            }
+                          >
+                            {p.status === 'active' ? 'Suspend console access' : 'Restore access'}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableCard>
         )}
       </CardContent>
       <NewPartner open={creating} onClose={() => setCreating(false)} />
@@ -348,6 +371,22 @@ function Workspaces() {
   const [viewing, setViewing] = useState<WorkspaceRef | null>(null);
   const [crediting, setCrediting] = useState<AdminOrgDto | null>(null);
   const rows = orgs.data?.pages.flatMap((p) => p.items) ?? [];
+  const orgView = useTableView(rows, {
+    filters: [
+      {
+        id: 'partner',
+        label: 'Partner',
+        value: (o) => o.partnerName ?? '',
+        optionLabel: (v) => v || 'Direct',
+      },
+      { id: 'plan', label: 'Plan', value: (o) => o.planCode ?? '' },
+      {
+        id: 'state',
+        label: 'State',
+        value: (o) => (o.deleted ? 'Deleted' : o.status === 'suspended' ? 'Suspended' : 'Active'),
+      },
+    ],
+  });
 
   const setPlan = (o: AdminOrgDto) => {
     const codes = plans.data?.map((p) => p.code).join(', ') ?? '';
@@ -388,87 +427,92 @@ function Workspaces() {
         ) : rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">No workspaces match.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Workspace</TableHead>
-                <TableHead>Partner</TableHead>
-                <TableHead>Plan</TableHead>
-                <TableHead className="text-right">Wallet</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((o) => (
-                <TableRow key={o.id}>
-                  <TableCell>
-                    <div className="font-medium">
-                      {o.name}{' '}
-                      {o.deleted ? (
-                        <Badge variant="outline">Deleted</Badge>
-                      ) : (
-                        o.status === 'suspended' && <Badge variant="destructive">Suspended</Badge>
-                      )}
-                    </div>
-                    <div className="text-xs text-muted-foreground">{o.slug}</div>
-                  </TableCell>
-                  <TableCell>{o.partnerName ?? 'Direct'}</TableCell>
-                  <TableCell>{o.planCode ?? 'None'}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {o.balanceMicros !== null && o.currency
-                      ? formatMoney(o.balanceMicros, o.currency)
-                      : 'No wallet'}
-                  </TableCell>
-                  <TableCell>{dateText(o.createdAt)}</TableCell>
-                  <TableCell className="text-right">
-                    {!o.deleted && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" aria-label={`Actions for ${o.name}`}>
-                            <MoreHorizontal className="size-4" aria-hidden />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => setViewing(o)}>
-                            View workspace
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => setCrediting(o)}>
-                            Credit wallet
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => setPlan(o)}>Set plan</DropdownMenuItem>
-                          <DropdownMenuItem
-                            onSelect={() =>
-                              void act(
-                                `/admin/orgs/${o.id}/${o.status === 'active' ? 'suspend' : 'resume'}`,
-                                'POST',
-                                undefined,
-                                o.status === 'active'
-                                  ? `${o.name} suspended`
-                                  : `${o.name} restored`,
-                              )
-                            }
-                          >
-                            {o.status === 'active' ? 'Suspend' : 'Restore access'}
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        {orgs.hasNextPage && (
-          <Button
-            variant="outline"
-            className="self-center"
-            disabled={orgs.isFetchingNextPage}
-            onClick={() => void orgs.fetchNextPage()}
+          <TableCard
+            view={orgView}
+            rows={rows}
+            noun="workspaces"
+            hasMore={orgs.hasNextPage}
+            onLoadMore={() => void orgs.fetchNextPage()}
+            loadingMore={orgs.isFetchingNextPage}
           >
-            Load more
-          </Button>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Workspace</TableHead>
+                  <TableHead>Partner</TableHead>
+                  <TableHead>Plan</TableHead>
+                  <TableHead className="text-right">Wallet</TableHead>
+                  <TableHead>Created</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {orgView.rows.map((o) => (
+                  <TableRow key={o.id}>
+                    <TableCell>
+                      <div className="font-medium">
+                        {o.name}{' '}
+                        {o.deleted ? (
+                          <Badge variant="outline">Deleted</Badge>
+                        ) : (
+                          o.status === 'suspended' && <Badge variant="destructive">Suspended</Badge>
+                        )}
+                      </div>
+                      <div className="text-xs text-muted-foreground">{o.slug}</div>
+                    </TableCell>
+                    <TableCell>{o.partnerName ?? 'Direct'}</TableCell>
+                    <TableCell>{o.planCode ?? 'None'}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {o.balanceMicros !== null && o.currency
+                        ? formatMoney(o.balanceMicros, o.currency)
+                        : 'No wallet'}
+                    </TableCell>
+                    <TableCell>{dateText(o.createdAt)}</TableCell>
+                    <TableCell className="text-right">
+                      {!o.deleted && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Actions for ${o.name}`}
+                            >
+                              <MoreHorizontal className="size-4" aria-hidden />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={() => setViewing(o)}>
+                              View workspace
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setCrediting(o)}>
+                              Credit wallet
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setPlan(o)}>
+                              Set plan
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                void act(
+                                  `/admin/orgs/${o.id}/${o.status === 'active' ? 'suspend' : 'resume'}`,
+                                  'POST',
+                                  undefined,
+                                  o.status === 'active'
+                                    ? `${o.name} suspended`
+                                    : `${o.name} restored`,
+                                )
+                              }
+                            >
+                              {o.status === 'active' ? 'Suspend' : 'Restore access'}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableCard>
         )}
       </CardContent>
       <ImpersonateDialog
@@ -631,6 +675,14 @@ function Plans() {
 function Rates() {
   const act = useAct();
   const rates = useAdminRates();
+  const rateRows = rates.data ?? [];
+  const rateView = useTableView(rateRows, {
+    searchText: (r) => `${r.country} ${r.category}`,
+    filters: [
+      { id: 'currency', label: 'Currency', value: (r) => r.currency },
+      { id: 'category', label: 'Category', value: (r) => r.category },
+    ],
+  });
   const [form, setForm] = useState({
     country: '',
     category: 'marketing',
@@ -712,30 +764,37 @@ function Rates() {
             No rates yet. Paid sends are refused until a rate exists.
           </p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Currency</TableHead>
-                <TableHead>Country</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead className="text-right">Rate</TableHead>
-                <TableHead>Since</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rates.data.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>{r.currency}</TableCell>
-                  <TableCell>{r.country === '*' ? 'Any other' : r.country}</TableCell>
-                  <TableCell>{r.category}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {microsToDecimal(r.rateMicros)}
-                  </TableCell>
-                  <TableCell>{dateText(r.validFrom)}</TableCell>
+          <TableCard
+            view={rateView}
+            rows={rateRows}
+            searchPlaceholder="Search country or category"
+            noun="rates"
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Currency</TableHead>
+                  <TableHead>Country</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead className="text-right">Rate</TableHead>
+                  <TableHead>Since</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {rateView.rows.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell>{r.currency}</TableCell>
+                    <TableCell>{r.country === '*' ? 'Any other' : r.country}</TableCell>
+                    <TableCell>{r.category}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {microsToDecimal(r.rateMicros)}
+                    </TableCell>
+                    <TableCell>{dateText(r.validFrom)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableCard>
         )}
       </CardContent>
     </Card>
@@ -747,6 +806,11 @@ function Rates() {
 function Statements() {
   const act = useAct();
   const statements = useAdminStatements();
+  const statementRows = statements.data ?? [];
+  const statementView = useTableView(statementRows, {
+    searchText: (s) => `${s.period} ${s.partnerName}`,
+    filters: [{ id: 'status', label: 'Status', value: (s) => s.status }],
+  });
 
   const markPaid = (s: PartnerStatementDto) => {
     const reference = window.prompt(
@@ -776,46 +840,53 @@ function Statements() {
         ) : !statements.data?.length ? (
           <p className="text-sm text-muted-foreground">No statements yet.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Month</TableHead>
-                <TableHead>Partner</TableHead>
-                <TableHead className="text-right">Usage</TableHead>
-                <TableHead className="text-right">Plans</TableHead>
-                <TableHead className="text-right">Total due</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {statements.data.map((s) => (
-                <TableRow key={s.id}>
-                  <TableCell className="font-medium">{s.period}</TableCell>
-                  <TableCell>{s.partnerName}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMoney(s.usageWholesaleMicros, s.currency)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMoney(s.planFeesWholesaleMicros, s.currency)}
-                  </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
-                    {formatMoney(s.totalDueMicros, s.currency)}
-                  </TableCell>
-                  <TableCell>
-                    {s.status === 'paid' ? (
-                      <span className="text-sm text-muted-foreground">
-                        Paid {s.paidAt ? dateText(s.paidAt) : ''} ({s.paymentReference})
-                      </span>
-                    ) : (
-                      <Button size="sm" variant="outline" onClick={() => markPaid(s)}>
-                        Record payment
-                      </Button>
-                    )}
-                  </TableCell>
+          <TableCard
+            view={statementView}
+            rows={statementRows}
+            searchPlaceholder="Search statements"
+            noun="statements"
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Month</TableHead>
+                  <TableHead>Partner</TableHead>
+                  <TableHead className="text-right">Usage</TableHead>
+                  <TableHead className="text-right">Plans</TableHead>
+                  <TableHead className="text-right">Total due</TableHead>
+                  <TableHead>Status</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {statementView.rows.map((s) => (
+                  <TableRow key={s.id}>
+                    <TableCell className="font-medium">{s.period}</TableCell>
+                    <TableCell>{s.partnerName}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(s.usageWholesaleMicros, s.currency)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatMoney(s.planFeesWholesaleMicros, s.currency)}
+                    </TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">
+                      {formatMoney(s.totalDueMicros, s.currency)}
+                    </TableCell>
+                    <TableCell>
+                      {s.status === 'paid' ? (
+                        <span className="text-sm text-muted-foreground">
+                          Paid {s.paidAt ? dateText(s.paidAt) : ''} ({s.paymentReference})
+                        </span>
+                      ) : (
+                        <Button size="sm" variant="outline" onClick={() => markPaid(s)}>
+                          Record payment
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableCard>
         )}
       </CardContent>
     </Card>
@@ -934,6 +1005,9 @@ function Audit() {
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const items = log.data?.pages.flatMap((p) => p.items) ?? [];
+  const auditView = useTableView(items, {
+    searchText: (r) => `${r.action} ${r.targetType ?? ''} ${auditDetail(r.metadata)}`,
+  });
   return (
     <Card>
       <CardHeader>
@@ -945,84 +1019,86 @@ function Audit() {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-sm">
-            Kind
-            <select
-              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
-              value={action}
-              onChange={(e) => setAction(e.target.value)}
+          <div className="flex flex-col gap-1 text-sm">
+            <span id="platform-audit-kind">Kind</span>
+            <Select
+              value={action || '__any'}
+              onValueChange={(v) => setAction(v === '__any' ? '' : v)}
             >
-              <option value="">Everything</option>
-              {Object.entries(PLATFORM_GROUPS).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            From
-            <Input
-              type="date"
-              className="h-9 w-40"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              <SelectTrigger aria-labelledby="platform-audit-kind" className="w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__any">Everything</SelectItem>
+                {Object.entries(PLATFORM_GROUPS).map(([key, label]) => (
+                  <SelectItem key={key} value={key}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1 text-sm">
+            <span>Dates (UTC)</span>
+            <DateRangePicker
+              from={from}
+              to={to}
+              placeholder="Any date"
+              aria-label="Dates (UTC)"
+              clearable
+              onChange={(r) => {
+                setFrom(r.from);
+                setTo(r.to);
+              }}
             />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            To
-            <Input
-              type="date"
-              className="h-9 w-40"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </label>
+          </div>
         </div>
         {log.isPending ? (
           <Skeleton className="h-40 w-full" />
         ) : items.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing matches these filters.</p>
         ) : (
-          <Table data-testid="platform-audit">
-            <TableHeader>
-              <TableRow>
-                <TableHead>When</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Target</TableHead>
-                <TableHead>Details</TableHead>
-                <TableHead>By</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                    {new Date(r.createdAt).toLocaleString()}
-                  </TableCell>
-                  <TableCell className="font-medium">{r.action}</TableCell>
-                  <TableCell className="text-sm">
-                    {r.targetType ? `${r.targetType} ${r.targetId?.slice(0, 8) ?? ''}` : ''}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {auditDetail(r.metadata)}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">{r.actorUserId?.slice(0, 8)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-        {log.hasNextPage ? (
-          <Button
-            variant="outline"
-            className="self-center"
-            disabled={log.isFetchingNextPage}
-            onClick={() => void log.fetchNextPage()}
+          <TableCard
+            view={auditView}
+            rows={items}
+            searchPlaceholder="Search loaded entries"
+            noun="entries"
+            hasMore={log.hasNextPage}
+            onLoadMore={() => void log.fetchNextPage()}
+            loadingMore={log.isFetchingNextPage}
           >
-            Load more
-          </Button>
-        ) : null}
+            <Table data-testid="platform-audit">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>When</TableHead>
+                  <TableHead>Action</TableHead>
+                  <TableHead>Target</TableHead>
+                  <TableHead>Details</TableHead>
+                  <TableHead>By</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {auditView.rows.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                      {new Date(r.createdAt).toLocaleString()}
+                    </TableCell>
+                    <TableCell className="font-medium">{r.action}</TableCell>
+                    <TableCell className="text-sm">
+                      {r.targetType ? `${r.targetType} ${r.targetId?.slice(0, 8) ?? ''}` : ''}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {auditDetail(r.metadata)}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {r.actorUserId?.slice(0, 8)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableCard>
+        )}
       </CardContent>
     </Card>
   );

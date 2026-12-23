@@ -1,5 +1,8 @@
 'use client';
 
+import { PageHeader } from '@/components/patterns/page-header';
+import { DateRangePicker } from '@/components/patterns/date-picker';
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQuery } from '@tanstack/react-query';
 import {
   addDays,
@@ -16,6 +19,7 @@ import {
   type ReportDto,
   type ReportFormat,
   type ReportKind,
+  type ReportTable,
   reportCurrency,
   reportFileName,
   reportTables,
@@ -29,8 +33,6 @@ import { HourChart } from '@/components/reports/hour-chart';
 import { ReportSchedules } from '@/components/reports/report-schedules';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -73,43 +75,54 @@ function ReportTablesView({ report, skip = 0 }: { report: ReportDto; skip?: numb
               {table.rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nothing in this period.</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <Table data-testid={`report-table-${table.title}`}>
-                    <TableHeader>
-                      <TableRow>
-                        {table.columns.map((c) => (
-                          <TableHead
-                            key={c.key}
-                            className={c.format === 'text' ? undefined : 'text-right'}
-                          >
-                            {c.label}
-                          </TableHead>
-                        ))}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {table.rows.map((row, i) => (
-                        <TableRow key={i}>
-                          {table.columns.map((c) => (
-                            <TableCell
-                              key={c.key}
-                              className={
-                                c.format === 'text' ? undefined : 'text-right tabular-nums'
-                              }
-                            >
-                              {formatCell(row[c.key] ?? null, c.format, currency) || '–'}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                <ReportTableView table={table} currency={currency} />
               )}
             </CardContent>
           </Card>
         ))}
     </>
+  );
+}
+
+/** One report table, with search over its text columns and pages. */
+function ReportTableView({ table, currency }: { table: ReportTable; currency: string }) {
+  const text = table.columns.filter((c) => c.format === 'text').map((c) => c.key);
+  const view = useTableView(table.rows, {
+    searchText: text.length ? (row) => text.map((k) => String(row[k] ?? '')).join(' ') : undefined,
+  });
+  return (
+    <TableCard
+      view={view}
+      rows={table.rows}
+      searchPlaceholder={`Search ${table.title.toLowerCase()}`}
+      footer={table.rows.length > 10}
+    >
+      <Table data-testid={`report-table-${table.title}`}>
+        <TableHeader>
+          <TableRow>
+            {table.columns.map((c) => (
+              <TableHead key={c.key} className={c.format === 'text' ? undefined : 'text-right'}>
+                {c.label}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {view.rows.map((row, i) => (
+            <TableRow key={i}>
+              {table.columns.map((c) => (
+                <TableCell
+                  key={c.key}
+                  className={c.format === 'text' ? undefined : 'text-right tabular-nums'}
+                >
+                  {formatCell(row[c.key] ?? null, c.format, currency) || '–'}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableCard>
   );
 }
 
@@ -235,12 +248,11 @@ export default function ReportsPage() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Reports</h1>
-          <p className="text-sm text-muted-foreground">
-            Days in {tz}. Figures update every few minutes.
-          </p>
-        </div>
+        <PageHeader
+          title="Reports"
+          description={`Days in ${tz}. Figures update every few minutes.`}
+          className="mb-0"
+        />
         {/* Filters in one row above the report. */}
         <div className="ml-auto flex flex-wrap items-end gap-2">
           <span className="flex gap-1" role="group" aria-label="Period">
@@ -259,33 +271,14 @@ export default function ReportsPage() {
               );
             })}
           </span>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="report-from" className="text-xs">
-              From
-            </Label>
-            <Input
-              id="report-from"
-              type="date"
-              className="h-8 w-36"
-              value={from}
-              max={to}
-              onChange={(e) => e.target.value && setRange({ from: e.target.value, to })}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="report-to" className="text-xs">
-              To
-            </Label>
-            <Input
-              id="report-to"
-              type="date"
-              className="h-8 w-36"
-              value={to}
-              min={from}
-              max={today}
-              onChange={(e) => e.target.value && setRange({ from, to: e.target.value })}
-            />
-          </div>
+          <DateRangePicker
+            from={from}
+            to={to}
+            max={today}
+            aria-label="Report dates"
+            className="h-8"
+            onChange={(r) => r.from && r.to && setRange(r)}
+          />
           <Button
             size="sm"
             variant="outline"

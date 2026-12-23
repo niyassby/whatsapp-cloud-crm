@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { DateRangePicker } from '@/components/patterns/date-picker';
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { AUDIT_GROUPS, auditDetail, auditLabel } from '@wacrm/shared';
 import { Download } from 'lucide-react';
 import { useState } from 'react';
@@ -7,7 +16,6 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -21,8 +29,7 @@ import {
 import { apiDownload } from '@/lib/api';
 import { useAuditLogs, useMembers } from '@/lib/queries';
 
-const selectClass =
-  'h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const ANY = '__any';
 
 export default function AuditLogPage() {
   const [action, setAction] = useState('');
@@ -33,6 +40,10 @@ export default function AuditLogPage() {
   const logs = useAuditLogs(filters);
   const members = useMembers();
   const items = logs.data?.pages.flatMap((p) => p.items) ?? [];
+  const view = useTableView(items, {
+    searchText: (l) =>
+      `${l.actorName ?? ''} ${auditLabel(l.action)} ${auditDetail(l.metadata)} ${l.ip ?? ''}`,
+  });
   const [exporting, setExporting] = useState(false);
 
   const exportCsv = async () => {
@@ -61,56 +72,51 @@ export default function AuditLogPage() {
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
             <Label htmlFor="audit-action">Kind</Label>
-            <select
-              id="audit-action"
-              className={selectClass}
-              value={action}
-              onChange={(e) => setAction(e.target.value)}
-            >
-              <option value="">Everything</option>
-              {Object.entries(AUDIT_GROUPS).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <Select value={action || ANY} onValueChange={(v) => setAction(v === ANY ? '' : v)}>
+              <SelectTrigger id="audit-action" className="w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY}>Everything</SelectItem>
+                {Object.entries(AUDIT_GROUPS).map(([key, label]) => (
+                  <SelectItem key={key} value={key}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="audit-person">Person</Label>
-            <select
-              id="audit-person"
-              className={selectClass}
-              value={actorUserId}
-              onChange={(e) => setActorUserId(e.target.value)}
+            <Select
+              value={actorUserId || ANY}
+              onValueChange={(v) => setActorUserId(v === ANY ? '' : v)}
             >
-              <option value="">Anyone</option>
-              {(members.data ?? []).map((m) => (
-                <option key={m.userId} value={m.userId}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="audit-person" className="w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY}>Anyone</SelectItem>
+                {(members.data ?? []).map((m) => (
+                  <SelectItem key={m.userId} value={m.userId}>
+                    {m.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="audit-from">From</Label>
-            <Input
-              id="audit-from"
-              type="date"
-              className="h-9 w-40"
-              value={from}
-              max={to || undefined}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="audit-to">To</Label>
-            <Input
-              id="audit-to"
-              type="date"
-              className="h-9 w-40"
-              value={to}
-              min={from || undefined}
-              onChange={(e) => setTo(e.target.value)}
+            <Label htmlFor="audit-dates">Dates (UTC)</Label>
+            <DateRangePicker
+              id="audit-dates"
+              from={from}
+              to={to}
+              placeholder="Any date"
+              clearable
+              onChange={(r) => {
+                setFrom(r.from);
+                setTo(r.to);
+              }}
             />
           </div>
           <Button
@@ -128,7 +134,15 @@ export default function AuditLogPage() {
         ) : items.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing matches these filters.</p>
         ) : (
-          <>
+          <TableCard
+            view={view}
+            rows={items}
+            searchPlaceholder="Search loaded entries"
+            noun="entries"
+            hasMore={logs.hasNextPage}
+            onLoadMore={() => void logs.fetchNextPage()}
+            loadingMore={logs.isFetchingNextPage}
+          >
             <Table data-testid="audit-table">
               <TableHeader>
                 <TableRow>
@@ -139,7 +153,7 @@ export default function AuditLogPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((log) => (
+                {view.rows.map((log) => (
                   <TableRow key={log.id}>
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                       {new Date(log.createdAt).toLocaleString()}
@@ -166,18 +180,7 @@ export default function AuditLogPage() {
                 ))}
               </TableBody>
             </Table>
-            {logs.hasNextPage && (
-              <div className="flex justify-center">
-                <Button
-                  variant="outline"
-                  disabled={logs.isFetchingNextPage}
-                  onClick={() => void logs.fetchNextPage()}
-                >
-                  {logs.isFetchingNextPage ? 'Loading…' : 'Load more'}
-                </Button>
-              </div>
-            )}
-          </>
+          </TableCard>
         )}
       </CardContent>
     </Card>

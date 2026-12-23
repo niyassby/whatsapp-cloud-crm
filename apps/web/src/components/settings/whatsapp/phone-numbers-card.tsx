@@ -1,5 +1,6 @@
 'use client';
 
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQueryClient } from '@tanstack/react-query';
 import { useConfirm } from '@/components/patterns/confirm-provider';
 import type { PhoneNumberDto } from '@wacrm/shared';
@@ -50,6 +51,12 @@ export function PhoneNumbersCard() {
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const numbers = usePhoneNumbers();
+  const numberRows = numbers.data ?? [];
+  const view = useTableView(numberRows, {
+    searchText: (p) =>
+      `${p.displayPhoneNumber ?? ''} ${p.phoneNumberId} ${p.verifiedName ?? ''} ${p.wabaName ?? ''}`,
+    filters: [{ id: 'status', label: 'Status', value: (p) => p.status }],
+  });
   const [busyId, setBusyId] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.phoneNumbers });
 
@@ -95,88 +102,95 @@ export function PhoneNumbersCard() {
         ) : !numbers.data?.length ? (
           <p className="text-sm text-muted-foreground">No numbers connected yet.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Number</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Quality</TableHead>
-                <TableHead>Daily limit</TableHead>
-                <TableHead className="w-32">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {numbers.data.map((phone) => {
-                const live = phone.status !== 'disconnected';
-                return (
-                  <TableRow key={phone.id}>
-                    <TableCell>
-                      <div className="font-medium">
-                        {phone.displayPhoneNumber ?? phone.phoneNumberId}
-                      </div>
-                      <div className="text-sm text-muted-foreground">
-                        {phone.verifiedName ?? phone.wabaName ?? `WABA ${phone.wabaId}`}
-                      </div>
-                    </TableCell>
-                    <TableCell className="whitespace-normal">
-                      <Badge variant={STATUS[phone.status].variant}>
-                        {STATUS[phone.status].label}
-                      </Badge>
-                      {phone.statusReason && (
-                        <p className="mt-1 max-w-56 text-xs text-muted-foreground">
-                          {phone.statusReason}
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell
-                      className={phone.qualityRating ? QUALITY[phone.qualityRating] : undefined}
-                    >
-                      {phone.qualityRating ?? 'Unknown'}
-                    </TableCell>
-                    <TableCell>{tierLabel(phone.messagingTier)}</TableCell>
-                    <TableCell>
-                      {live && (
-                        <div className="flex items-center justify-end gap-1">
-                          {phone.status === 'registration_failed' && (
-                            <RegisterDialog phone={phone} onDone={refresh} />
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Refresh ${phone.phoneNumberId} from Meta`}
-                            disabled={busyId === phone.id}
-                            onClick={() =>
-                              void run(
-                                phone,
-                                () =>
-                                  api(`/whatsapp/phone-numbers/${phone.id}/sync`, {
-                                    method: 'POST',
-                                  }),
-                                'Details refreshed from Meta',
-                              )
-                            }
-                          >
-                            <RefreshCw className="size-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Disconnect ${phone.phoneNumberId}`}
-                            disabled={busyId === phone.id}
-                            onClick={() => disconnect(phone)}
-                          >
-                            <Unplug className="size-4" />
-                          </Button>
+          <TableCard
+            view={view}
+            rows={numberRows}
+            searchPlaceholder="Search numbers"
+            noun="numbers"
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Number</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Quality</TableHead>
+                  <TableHead>Daily limit</TableHead>
+                  <TableHead className="w-32">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {view.rows.map((phone) => {
+                  const live = phone.status !== 'disconnected';
+                  return (
+                    <TableRow key={phone.id}>
+                      <TableCell>
+                        <div className="font-medium">
+                          {phone.displayPhoneNumber ?? phone.phoneNumberId}
                         </div>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                        <div className="text-sm text-muted-foreground">
+                          {phone.verifiedName ?? phone.wabaName ?? `WABA ${phone.wabaId}`}
+                        </div>
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        <Badge variant={STATUS[phone.status].variant}>
+                          {STATUS[phone.status].label}
+                        </Badge>
+                        {phone.statusReason && (
+                          <p className="mt-1 max-w-56 text-xs text-muted-foreground">
+                            {phone.statusReason}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell
+                        className={phone.qualityRating ? QUALITY[phone.qualityRating] : undefined}
+                      >
+                        {phone.qualityRating ?? 'Unknown'}
+                      </TableCell>
+                      <TableCell>{tierLabel(phone.messagingTier)}</TableCell>
+                      <TableCell>
+                        {live && (
+                          <div className="flex items-center justify-end gap-1">
+                            {phone.status === 'registration_failed' && (
+                              <RegisterDialog phone={phone} onDone={refresh} />
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Refresh ${phone.phoneNumberId} from Meta`}
+                              disabled={busyId === phone.id}
+                              onClick={() =>
+                                void run(
+                                  phone,
+                                  () =>
+                                    api(`/whatsapp/phone-numbers/${phone.id}/sync`, {
+                                      method: 'POST',
+                                    }),
+                                  'Details refreshed from Meta',
+                                )
+                              }
+                            >
+                              <RefreshCw className="size-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Disconnect ${phone.phoneNumberId}`}
+                              disabled={busyId === phone.id}
+                              onClick={() => disconnect(phone)}
+                            >
+                              <Unplug className="size-4" />
+                            </Button>
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableCard>
         )}
       </CardContent>
     </Card>

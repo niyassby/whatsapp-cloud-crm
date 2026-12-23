@@ -1,5 +1,6 @@
 'use client';
 
+import { TableCard, useTableView } from '@/components/patterns/table-view';
 import { useQueryClient } from '@tanstack/react-query';
 import { useConfirm } from '@/components/patterns/confirm-provider';
 import {
@@ -138,6 +139,10 @@ function Deliveries({ endpointId }: { endpointId: string }) {
   const [status, setStatus] = useState<WebhookDeliveryStatus | undefined>();
   const deliveries = useWebhookDeliveries(endpointId, status);
   const rows = deliveries.data?.pages.flatMap((p) => p.items) ?? [];
+  const view = useTableView(rows, {
+    searchText: (d) => `${d.eventType} ${d.error ?? ''}`,
+    filters: [{ id: 'event', label: 'Event', value: (d) => d.eventType }],
+  });
 
   const replay = async (d: WebhookDeliveryDto) => {
     try {
@@ -176,58 +181,58 @@ function Deliveries({ endpointId }: { endpointId: string }) {
           {deliveries.isPending ? 'Loading…' : 'Nothing sent yet.'}
         </p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Event</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Tries</TableHead>
-              <TableHead>Result</TableHead>
-              <TableHead>When</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((d) => (
-              <TableRow key={d.id} data-testid={`delivery-${d.eventType}`}>
-                <TableCell className="font-mono text-xs">
-                  {d.eventType}
-                  {d.replayOfId && (
-                    <Badge variant="outline" className="ml-2">
-                      Replay
-                    </Badge>
-                  )}
-                </TableCell>
-                <TableCell>{STATUS_LABELS[d.status]}</TableCell>
-                <TableCell className="tabular-nums">{d.attempts}</TableCell>
-                <TableCell className="max-w-64 truncate text-muted-foreground">
-                  {d.error ?? (d.responseStatus ? `Answered ${d.responseStatus}` : '')}
-                  {d.status === 'pending' && d.nextAttemptAt && d.attempts > 0
-                    ? `, trying again ${new Date(d.nextAttemptAt).toLocaleTimeString()}`
-                    : ''}
-                </TableCell>
-                <TableCell>{new Date(d.createdAt).toLocaleString()}</TableCell>
-                <TableCell className="text-right">
-                  {d.status !== 'pending' && (
-                    <Button variant="ghost" size="sm" onClick={() => void replay(d)}>
-                      Replay
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      {deliveries.hasNextPage && (
-        <Button
-          variant="outline"
-          className="self-center"
-          disabled={deliveries.isFetchingNextPage}
-          onClick={() => void deliveries.fetchNextPage()}
+        <TableCard
+          view={view}
+          rows={rows}
+          searchPlaceholder="Search deliveries"
+          noun="deliveries"
+          hasMore={deliveries.hasNextPage}
+          onLoadMore={() => void deliveries.fetchNextPage()}
+          loadingMore={deliveries.isFetchingNextPage}
         >
-          Load more
-        </Button>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Event</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Tries</TableHead>
+                <TableHead>Result</TableHead>
+                <TableHead>When</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {view.rows.map((d) => (
+                <TableRow key={d.id} data-testid={`delivery-${d.eventType}`}>
+                  <TableCell className="font-mono text-xs">
+                    {d.eventType}
+                    {d.replayOfId && (
+                      <Badge variant="outline" className="ml-2">
+                        Replay
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell>{STATUS_LABELS[d.status]}</TableCell>
+                  <TableCell className="tabular-nums">{d.attempts}</TableCell>
+                  <TableCell className="max-w-64 truncate text-muted-foreground">
+                    {d.error ?? (d.responseStatus ? `Answered ${d.responseStatus}` : '')}
+                    {d.status === 'pending' && d.nextAttemptAt && d.attempts > 0
+                      ? `, trying again ${new Date(d.nextAttemptAt).toLocaleTimeString()}`
+                      : ''}
+                  </TableCell>
+                  <TableCell>{new Date(d.createdAt).toLocaleString()}</TableCell>
+                  <TableCell className="text-right">
+                    {d.status !== 'pending' && (
+                      <Button variant="ghost" size="sm" onClick={() => void replay(d)}>
+                        Replay
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableCard>
       )}
     </div>
   );

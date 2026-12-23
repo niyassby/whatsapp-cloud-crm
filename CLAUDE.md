@@ -542,7 +542,40 @@ The brief is `REDESIGN-PROMPT.md` (repo root; its own header says to keep it at 
 - Responsive: `node e2e/ui/overflow-audit.mjs` checks that no page scrolls sideways at 360, 768, 1024 and 1440 px (wide tables scroll in their own container). All 29 routes pass as the demo owner. Fixed-width children (charts) need `min-w-0 overflow-hidden` on their container.
 - Settings: General uses `FormSection` (sticky save bar, warning on closing the tab with unsaved changes). The other settings pages are lists, dialogs or several independent forms with their own save buttons and were not merged into one form: they are restyled by the tokens and use `ConfirmDialog`.
 - The dev gallery is dead code in production: `app/dev/gallery/page.tsx` only imports the gallery when `NODE_ENV !== 'production'`, so the chunk is not emitted (checked: not found in `.next/static`).
-- Left as is, on purpose: `/partner` and `/admin` keep their own console shell and layout (tokens and shared dialogs apply); the contacts table keeps its custom grid; the old `Table` component is still used in 20 files rather than `DataTable`; `packages/ui` is still an empty stub.
+- Left as is, on purpose: `/partner` and `/admin` keep their own console shell and layout (tokens and shared dialogs apply); the contacts table keeps its custom grid; `packages/ui` is still an empty stub. The old `Table` component is still used, but since the design rules pass every one of them sits in `TableCard` with search, filters and pages.
+
+## Design rules (apps/web, must follow)
+
+These apply to every new or changed screen. The "Design system" section below says where each piece lives.
+
+- **Color:** only tokens from `globals.css` (`bg-surface`, `text-muted-foreground`, `bg-success-subtle text-success` and so on). Never a palette class (`bg-emerald-500`) or a hex value in a component. Meaning (status, group, error) is never carried by color alone: pair it with an icon or a word.
+- **Surfaces:** the page is `bg-background`; panels are `bg-surface` with a hairline `border` and `rounded-lg`. There are no shadows except `shadow-overlay` on menus, popovers and dialogs. Never nest cards inside cards; separate sections with `Section` or a hairline.
+- **Radii:** controls `rounded-md` (6), panels `rounded-lg` (10), dialogs and popovers `rounded-xl` (14). Flow canvas cards use `rounded-xl`.
+- **Type:** base 14px. Page title through `PageHeader` only (the one `<h1>`). Section titles `text-base font-semibold`. Helper and meta text `text-xs text-muted-foreground`. Numbers in tables and stats get `tnum`, and money is right-aligned.
+- **Spacing:** a 4px grid (Tailwind steps). Page sections `gap-6`, fields inside a form `gap-4`, controls in a toolbar `gap-2`.
+- **Icons:** lucide only, `size-4` in controls and menus, `size-3.5` inside small chips. Decorative icons get `aria-hidden`; icon-only buttons get an `aria-label`. Every flow step type has its own icon in `components/flows/builder/step-meta.ts`.
+- **Tables:** every table has search and/or select filters plus pages:
+  - New lists use `DataTable` with `searchText`, `filters` and `pageSize`.
+  - A plain `Table` goes inside `TableCard` with `useTableView` (`components/patterns/table-view.tsx`), and renders `view.rows`, never the full list.
+  - Cursor-paged API lists pass `hasMore` / `onLoadMore`: the pager's Next button loads the next batch, so there is no separate "Load more" button.
+  - Server-side filters (status selects, date ranges) stay server-side and sit next to the table.
+  - Two kinds of table are left unpaged on purpose: virtualized lists (the inbox and the contacts grid), which scroll instead, and short summary tables with a total row or a fixed set of rows (wallet usage by category, queue counts, the chart data tables).
+- **Dates:** never a native `<input type="date">` or `datetime-local`. Use `DatePicker`, `DateRangePicker` or `DateTimePicker` (`components/patterns/date-picker.tsx`, built on shadcn `Calendar` in `components/ui/calendar.tsx`). Values stay plain `YYYY-MM-DD` (or `YYYY-MM-DDTHH:mm`) strings, so API calls and the org time zone are unchanged. A pair of From/To fields is one `DateRangePicker`. Times of day (business hours) may stay `type="time"`.
+- **Selects:** use the shadcn `Select` rather than a native `<select>`. The one exception is the report-schedule form, which e2e drives with `selectOption`.
+- **Menus:** actions on a row or item go in a `DropdownMenu` (a "More" button). Right-click menus use `ContextMenu` (`components/ui/context-menu.tsx`) and only repeat actions that are also reachable some other way (a button, the side panel or a shortcut), since right-click is not discoverable and has no touch equivalent.
+- **Destructive actions:** confirm through `useConfirm()` with the action's own name on the button, and type-to-confirm when the action cannot be undone. In menus, use the `destructive` variant as the last item, after a separator.
+- **States:** every list and panel that loads data shows a skeleton while loading, an `EmptyState` (first use, or "filtered" with a Clear filters action), an `ErrorState` with retry, and `PlanGate` or a no-permission message where those apply. Never leave a blank area.
+- **Status:** always `StatusBadge`. Add new statuses to `lib/status.ts`.
+- **Formatting:** dates and times only through `lib/format.ts`, `RelativeTime` or `formatDateValue`; money only through `Money` / `formatMoney` (micro-units).
+- **Forms:** settings forms use `FormSection` (sticky save bar, unsaved-changes guard). Labels sit above fields; errors sit under the field in `text-danger`. Secrets that are shown once use `SecretReveal`.
+- **Motion:** only in answer to an action. Use `duration-[var(--duration-fast)]` for hovers and state changes, and nothing decorative. Reduced motion is honoured globally.
+- **Accessibility:** WCAG 2.2 AA. Every interactive element is reachable and usable by keyboard, with the global focus ring. A visible label must be contained in the accessible name. Scrollable regions are focusable and named. Customer-written text gets `data-user-text dir="auto"`. `e2e/a11y.spec.ts` must stay green.
+- **Responsive:** no page scrolls sideways at 360, 768, 1024 or 1440 px (`node e2e/ui/overflow-audit.mjs`). Wide tables scroll inside their own container. Fixed-width children need `min-w-0 overflow-hidden` on their parent. Popovers with two months (`DateRangePicker`) drop to one month under 640 px.
+- **Flow builder:**
+  - Steps are cards with a group stripe, an icon tile, the step name and group, a summary, and one labelled exit per outcome.
+  - The canvas has a dotted background, controls, a minimap (from `lg`), and right-click menus for the canvas, the trigger, a step and a connection: add a step, add after, insert on a line, make first, duplicate, disconnect, delete, fit and zoom.
+  - Everything in those menus is also possible with clicks and the keyboard through the step list and the side panel. Keep it that way.
+  - React Flow colors come from the `.flow-canvas` variables in `globals.css`.
 
 ## UI decisions
 
@@ -561,6 +594,10 @@ Add one line per decision: date, decision, reason.
 - 2026-11-20: The campaign wizard keeps its two pages (create draft, then review and start) and shows a `Stepper` across them instead of becoming one multi-step form. Reason: a draft is saved between the steps and e2e drives that flow; a stepper over the real sequence shows where the person is without rewriting it.
 - 2026-11-20: One global `ConfirmProvider` instead of a dialog rendered by each page. Reason: ten call sites were one-line `window.confirm` checks inside handlers, and a promise-returning `confirm()` keeps each of them a one-line change.
 - 2026-11-20: Accessibility is checked with axe in the default e2e suite and fails the build on serious or critical findings only. Reason: those are the failures that block people; moderate and minor findings are reported by the command-line audit but are not gating.
+- 2026-11-24: Tables page and filter on the client over loaded rows (`useTableView`), and cursor lists load more from the pager's Next button. Reason: the API is cursor-paged and has no offset or total counts, and adding them was out of scope; a client-side pager over loaded rows gives page controls without changing the API.
+- 2026-11-24: Plain tables stay `Table` inside `TableCard` instead of being rewritten as `DataTable` column definitions. Reason: 28 tables in 16 files; wrapping them kept each row's markup (and the e2e selectors on it) untouched.
+- 2026-11-24: `react-day-picker` 9.11.1 added for shadcn's `Calendar`. Date values stay strings in the same shape as the native inputs they replace.
+- 2026-11-24: The flow builder's right-click menus only repeat actions that the step list, the side panel or the keyboard already offer. Reason: right-click cannot be discovered and has no touch or keyboard-only equivalent in a canvas.
 
 ## Troubleshooting
 

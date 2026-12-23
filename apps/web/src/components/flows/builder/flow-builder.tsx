@@ -28,20 +28,52 @@ import {
 } from '@wacrm/shared';
 import {
   Background,
+  BackgroundVariant,
   type Connection,
   Controls,
   type Edge,
   type EdgeChange,
   MarkerType,
+  MiniMap,
   type Node,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
 } from '@xyflow/react';
-import { FlaskConical, Plus } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  Copy,
+  FlaskConical,
+  Flag,
+  Maximize,
+  MousePointerClick,
+  Pencil,
+  Plus,
+  Search,
+  SquarePlus,
+  Trash2,
+  Unlink,
+  Zap,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from '@/components/ui/context-menu';
+import { Input } from '@/components/ui/input';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -58,11 +90,20 @@ import { useTemplates } from '@/lib/templates';
 import { cn } from '@/lib/utils';
 import { type BuilderData, StepPanel, TriggerPanel } from './node-form';
 import { SimulatorPanel } from './simulator-panel';
-import { StepNode, TriggerNode } from './step-node';
+import { STEP_GROUPS, STEP_ICONS } from './step-meta';
+import { StepNode, type StepNodeData, TriggerNode } from './step-node';
 
 const TRIGGER_ID = '__trigger';
 const nodeTypes = { step: StepNode, trigger: TriggerNode };
 const DRAG_TYPE = 'application/x-wacrm-step';
+/** Rounded orthogonal lines with an arrow and a pill label; colors come from globals.css. */
+const EDGE_STYLE = {
+  type: 'smoothstep',
+  pathOptions: { borderRadius: 14 },
+  markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
+  labelBgPadding: [6, 3] as [number, number],
+  labelBgBorderRadius: 6,
+};
 
 export type SaveState = 'saved' | 'saving' | 'unsaved' | { error: string };
 
@@ -104,6 +145,55 @@ function placeFor(def: FlowDefinition, selected: string | null) {
   return spot;
 }
 
+/** What was right-clicked, and where on the canvas (flow coordinates). */
+type MenuTarget =
+  | { kind: 'pane'; at: { x: number; y: number } }
+  | { kind: 'trigger'; at: { x: number; y: number } }
+  | { kind: 'node'; id: string; at: { x: number; y: number } }
+  | { kind: 'edge'; id: string; at: { x: number; y: number } };
+
+/** "Add step" choices as a submenu per group, each step with its icon. */
+function StepChoices({ onPick }: { onPick: (type: FlowNodeType) => void }) {
+  return (
+    <>
+      {FLOW_NODE_GROUPS.map((g) => {
+        const group = STEP_GROUPS[g.id];
+        const GroupIcon = group?.icon ?? Plus;
+        return (
+          <ContextMenuSub key={g.id}>
+            <ContextMenuSubTrigger>
+              <GroupIcon aria-hidden /> {g.label}
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent className="min-w-56">
+              {FLOW_NODE_TYPES.filter((t) => FLOW_NODE_META[t].group === g.id).map((t) => {
+                const Icon = STEP_ICONS[t];
+                return (
+                  <ContextMenuItem key={t} onSelect={() => onPick(t)}>
+                    <span
+                      className={cn(
+                        'flex size-6 items-center justify-center rounded-md',
+                        group?.tile,
+                      )}
+                    >
+                      <Icon className="size-3.5 text-current!" aria-hidden />
+                    </span>
+                    <span className="flex flex-col">
+                      <span>{FLOW_NODE_META[t].label}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {FLOW_NODE_META[t].description}
+                      </span>
+                    </span>
+                  </ContextMenuItem>
+                );
+              })}
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        );
+      })}
+    </>
+  );
+}
+
 function Canvas({
   def,
   setDef,
@@ -111,6 +201,8 @@ function Canvas({
   selected,
   setSelected,
   path,
+  testing,
+  onToggleTest,
 }: {
   def: FlowDefinition;
   setDef: (fn: (d: FlowDefinition) => FlowDefinition) => void;
@@ -118,9 +210,12 @@ function Canvas({
   selected: string | null;
   setSelected: (id: string | null) => void;
   path: { visited: string[]; current: string | null };
+  testing: boolean;
+  onToggleTest: () => void;
 }) {
   const { resolvedTheme } = useTheme();
   const flow = useReactFlow();
+  const [target, setTarget] = useState<MenuTarget>({ kind: 'pane', at: { x: 0, y: 0 } });
   const derived = useMemo<Node[]>(() => {
     const start = def.nodes.find((n) => n.id === def.startNodeId);
     const triggerPos = start ? { x: start.position.x, y: start.position.y - 140 } : { x: 0, y: 0 };
@@ -179,7 +274,7 @@ function Canvas({
         sourceHandle: e.sourceHandle,
         target: e.target,
         label: source ? handleLabel(source, e.sourceHandle) : e.sourceHandle,
-        markerEnd: { type: MarkerType.ArrowClosed },
+        ...EDGE_STYLE,
         animated: path.visited.includes(e.source) && path.visited.includes(e.target),
       };
     });
@@ -189,7 +284,7 @@ function Canvas({
         source: TRIGGER_ID,
         sourceHandle: 'start',
         target: def.startNodeId,
-        markerEnd: { type: MarkerType.ArrowClosed },
+        ...EDGE_STYLE,
         deletable: false,
       });
     }
@@ -221,6 +316,72 @@ function Canvas({
     [setDef],
   );
 
+  /** A new step at a point, optionally joined after a step's first free exit. */
+  const addAt = (type: FlowNodeType, at: { x: number; y: number }, after?: string) =>
+    setDef((d) => {
+      const n = newNode(d, type, at);
+      let next = addNode(d, n);
+      const from = after ? d.nodes.find((x) => x.id === after) : undefined;
+      if (from) {
+        const free = flowHandlesFree(next, from);
+        if (free) next = connect(next, from.id, free, n.id);
+      }
+      setSelected(n.id);
+      return next;
+    });
+
+  /** Below a step, moved right past anything already there. */
+  const below = (id: string) => {
+    const n = def.nodes.find((x) => x.id === id);
+    const spot = n ? { x: n.position.x, y: n.position.y + 220 } : { x: 0, y: 140 };
+    while (
+      def.nodes.some(
+        (m) => Math.abs(m.position.x - spot.x) < 300 && Math.abs(m.position.y - spot.y) < 160,
+      )
+    )
+      spot.x += 320;
+    return spot;
+  };
+
+  /** Puts a new step on a connection: the steps from the old target down move to make room. */
+  const insertOnEdge = (edgeId: string, type: FlowNodeType) =>
+    setDef((d) => {
+      const isStart = edgeId === 'trigger-start';
+      const edge = d.edges.find((e) => e.id === edgeId);
+      const targetId = isStart ? d.startNodeId : edge?.target;
+      const targetNode = d.nodes.find((n) => n.id === targetId);
+      if (!targetNode || (!isStart && !edge)) return d;
+      const at = { ...targetNode.position };
+      let next: FlowDefinition = {
+        ...d,
+        nodes: d.nodes.map((n) =>
+          n.position.y >= at.y - 20
+            ? { ...n, position: { ...n.position, y: n.position.y + 220 } }
+            : n,
+        ),
+      };
+      const n = newNode(next, type, at);
+      next = addNode(next, n);
+      if (isStart) next = { ...next, startNodeId: n.id };
+      else next = connect(next, edge!.source, edge!.sourceHandle, n.id);
+      const free = flowHandlesFree(next, n);
+      if (free) next = connect(next, n.id, free, targetNode.id);
+      setSelected(n.id);
+      return next;
+    });
+
+  const disconnectExits = (id: string) =>
+    setDef((d) => ({ ...d, edges: d.edges.filter((e) => e.source !== id) }));
+
+  const removeEdge = (edgeId: string) =>
+    setDef((d) => {
+      if (edgeId === 'trigger-start') return { ...d, startNodeId: null };
+      const edge = d.edges.find((e) => e.id === edgeId);
+      return edge ? connect(d, edge.source, edge.sourceHandle, null) : d;
+    });
+
+  const menuNode = target.kind === 'node' ? def.nodes.find((n) => n.id === target.id) : undefined;
+
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     const type = e.dataTransfer.getData(DRAG_TYPE) as FlowNodeType;
@@ -233,45 +394,214 @@ function Canvas({
     });
   };
 
+  const at = (e: { clientX: number; clientY: number }) =>
+    flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+
   return (
-    <div className="h-full w-full" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        colorMode={resolvedTheme === 'dark' ? 'dark' : 'light'}
-        onNodesChange={(changes) =>
-          setNodes((ns) => {
-            for (const ch of changes) {
-              if (ch.type === 'remove' && ch.id !== TRIGGER_ID) {
-                setDef((d) => removeNode(d, ch.id));
-                setSelected(null);
-              }
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          className="flow-canvas h-full w-full"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={onDrop}
+          // Runs before React Flow's own handlers: a right click on empty canvas targets the pane,
+          // and a node or edge handler below then narrows it.
+          onContextMenuCapture={(e) => setTarget({ kind: 'pane', at: at(e) })}
+        >
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            colorMode={resolvedTheme === 'dark' ? 'dark' : 'light'}
+            onNodesChange={(changes) =>
+              setNodes((ns) => {
+                for (const ch of changes) {
+                  if (ch.type === 'remove' && ch.id !== TRIGGER_ID) {
+                    setDef((d) => removeNode(d, ch.id));
+                    setSelected(null);
+                  }
+                }
+                return ns.map((n) => {
+                  const moved = changes.find((c) => c.type === 'position' && c.id === n.id);
+                  return moved && moved.type === 'position' && moved.position
+                    ? { ...n, position: moved.position }
+                    : n;
+                });
+              })
             }
-            return ns.map((n) => {
-              const moved = changes.find((c) => c.type === 'position' && c.id === n.id);
-              return moved && moved.type === 'position' && moved.position
-                ? { ...n, position: moved.position }
-                : n;
-            });
-          })
-        }
-        onNodeDragStop={(_, node) => {
-          if (node.id !== TRIGGER_ID) setDef((d) => moveNode(d, node.id, node.position));
-        }}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        onNodeClick={(_, node) => setSelected(node.id)}
-        onPaneClick={() => setSelected(null)}
-        fitView
-        fitViewOptions={{ maxZoom: 1 }}
-        deleteKeyCode={['Delete', 'Backspace']}
-        proOptions={{ hideAttribution: true }}
-      >
-        <Background />
-        <Controls />
-      </ReactFlow>
-    </div>
+            onNodeDragStop={(_, node) => {
+              if (node.id !== TRIGGER_ID) setDef((d) => moveNode(d, node.id, node.position));
+            }}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onNodeClick={(_, node) => setSelected(node.id)}
+            onPaneClick={() => setSelected(null)}
+            onNodeContextMenu={(e, node) => {
+              setSelected(node.id);
+              setTarget(
+                node.id === TRIGGER_ID
+                  ? { kind: 'trigger', at: at(e) }
+                  : { kind: 'node', id: node.id, at: at(e) },
+              );
+            }}
+            onEdgeContextMenu={(e, edge) => setTarget({ kind: 'edge', id: edge.id, at: at(e) })}
+            snapToGrid
+            snapGrid={[10, 10]}
+            fitView
+            fitViewOptions={{ maxZoom: 1 }}
+            minZoom={0.2}
+            deleteKeyCode={['Delete', 'Backspace']}
+            proOptions={{ hideAttribution: true }}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={18} size={1.4} />
+            <Controls showInteractive={false} position="bottom-left" />
+            <MiniMap
+              pannable
+              zoomable
+              position="bottom-right"
+              className="max-lg:hidden"
+              ariaLabel="Overview of the flow"
+              nodeBorderRadius={8}
+              nodeColor={(n) =>
+                n.type === 'trigger'
+                  ? 'var(--warning)'
+                  : (STEP_GROUPS[FLOW_NODE_META[(n.data as StepNodeData).step.type].group]
+                      ?.minimap ?? 'var(--border-strong)')
+              }
+            />
+            <Panel position="top-right">
+              <Button
+                size="sm"
+                variant={testing ? 'default' : 'outline'}
+                className={cn(!testing && 'bg-surface')}
+                onClick={onToggleTest}
+              >
+                <FlaskConical className="size-4" aria-hidden /> {testing ? 'Close test' : 'Test'}
+              </Button>
+            </Panel>
+            <Panel position="bottom-center" className="max-md:hidden">
+              <p className="rounded-md border bg-surface/90 px-2.5 py-1 text-xs text-muted-foreground backdrop-blur">
+                <MousePointerClick className="mr-1 inline size-3.5 align-[-2px]" aria-hidden />
+                Right-click the canvas, a step or a line for more options
+              </p>
+            </Panel>
+          </ReactFlow>
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-60">
+        {target.kind === 'pane' && (
+          <>
+            <ContextMenuLabel>Canvas</ContextMenuLabel>
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>
+                <SquarePlus aria-hidden /> Add step here
+              </ContextMenuSubTrigger>
+              <ContextMenuSubContent>
+                <StepChoices onPick={(t) => addAt(t, target.at)} />
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+            <ContextMenuItem onSelect={() => setSelected(TRIGGER_ID)}>
+              <Zap aria-hidden /> Edit trigger
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+            <ContextMenuItem
+              onSelect={() => void flow.fitView({ maxZoom: 1, padding: 0.15, duration: 200 })}
+            >
+              <Maximize aria-hidden /> Fit flow to screen
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={() => void flow.zoomIn({ duration: 150 })}>
+              <ZoomIn aria-hidden /> Zoom in
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={() => void flow.zoomOut({ duration: 150 })}>
+              <ZoomOut aria-hidden /> Zoom out
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+            <ContextMenuItem onSelect={onToggleTest}>
+              <FlaskConical aria-hidden /> {testing ? 'Close test' : 'Test this flow'}
+            </ContextMenuItem>
+          </>
+        )}
+        {target.kind === 'trigger' && (
+          <>
+            <ContextMenuLabel>Trigger</ContextMenuLabel>
+            <ContextMenuItem onSelect={() => setSelected(TRIGGER_ID)}>
+              <Pencil aria-hidden /> Edit trigger
+            </ContextMenuItem>
+            {!def.startNodeId && (
+              <ContextMenuSub>
+                <ContextMenuSubTrigger>
+                  <SquarePlus aria-hidden /> Add first step
+                </ContextMenuSubTrigger>
+                <ContextMenuSubContent>
+                  <StepChoices onPick={(t) => addAt(t, { x: target.at.x, y: target.at.y + 160 })} />
+                </ContextMenuSubContent>
+              </ContextMenuSub>
+            )}
+          </>
+        )}
+        {target.kind === 'node' && menuNode && (
+          <>
+            <ContextMenuLabel className="truncate">
+              {FLOW_NODE_META[menuNode.type].label} · {menuNode.id}
+            </ContextMenuLabel>
+            <ContextMenuItem onSelect={() => setSelected(menuNode.id)}>
+              <Pencil aria-hidden /> Edit step
+            </ContextMenuItem>
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>
+                <ArrowDownToLine aria-hidden /> Add step after
+              </ContextMenuSubTrigger>
+              <ContextMenuSubContent>
+                <StepChoices onPick={(t) => addAt(t, below(menuNode.id), menuNode.id)} />
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+            <ContextMenuItem
+              disabled={def.startNodeId === menuNode.id}
+              onSelect={() => setDef((d) => ({ ...d, startNodeId: menuNode.id }))}
+            >
+              <Flag aria-hidden /> Make this the first step
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={() => setDef((d) => duplicateNode(d, menuNode.id))}>
+              <Copy aria-hidden /> Duplicate
+            </ContextMenuItem>
+            <ContextMenuItem
+              disabled={!def.edges.some((e) => e.source === menuNode.id)}
+              onSelect={() => disconnectExits(menuNode.id)}
+            >
+              <Unlink aria-hidden /> Disconnect its exits
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+            <ContextMenuItem
+              variant="destructive"
+              onSelect={() => {
+                setDef((d) => removeNode(d, menuNode.id));
+                setSelected(null);
+              }}
+            >
+              <Trash2 aria-hidden /> Delete step
+              <ContextMenuShortcut>Del</ContextMenuShortcut>
+            </ContextMenuItem>
+          </>
+        )}
+        {target.kind === 'edge' && (
+          <>
+            <ContextMenuLabel>Connection</ContextMenuLabel>
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>
+                <SquarePlus aria-hidden /> Insert step here
+              </ContextMenuSubTrigger>
+              <ContextMenuSubContent>
+                <StepChoices onPick={(t) => insertOnEdge(target.id, t)} />
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+            <ContextMenuSeparator />
+            <ContextMenuItem variant="destructive" onSelect={() => removeEdge(target.id)}>
+              <Unlink aria-hidden /> Remove connection
+            </ContextMenuItem>
+          </>
+        )}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 
@@ -288,11 +618,14 @@ function AddStepMenu({ onAdd }: { onAdd: (type: FlowNodeType) => void }) {
         {FLOW_NODE_GROUPS.map((g) => (
           <div key={g.id}>
             <DropdownMenuLabel>{g.label}</DropdownMenuLabel>
-            {FLOW_NODE_TYPES.filter((t) => FLOW_NODE_META[t].group === g.id).map((t) => (
-              <DropdownMenuItem key={t} onSelect={() => onAdd(t)}>
-                {FLOW_NODE_META[t].label}
-              </DropdownMenuItem>
-            ))}
+            {FLOW_NODE_TYPES.filter((t) => FLOW_NODE_META[t].group === g.id).map((t) => {
+              const Icon = STEP_ICONS[t];
+              return (
+                <DropdownMenuItem key={t} onSelect={() => onAdd(t)}>
+                  <Icon aria-hidden /> {FLOW_NODE_META[t].label}
+                </DropdownMenuItem>
+              );
+            })}
           </div>
         ))}
       </DropdownMenuContent>
@@ -301,32 +634,89 @@ function AddStepMenu({ onAdd }: { onAdd: (type: FlowNodeType) => void }) {
 }
 
 function Palette({ onAdd }: { onAdd: (type: FlowNodeType) => void }) {
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const matches = (t: FlowNodeType) =>
+    !q ||
+    FLOW_NODE_META[t].label.toLowerCase().includes(q) ||
+    FLOW_NODE_META[t].description.toLowerCase().includes(q);
   return (
-    <nav aria-label="Add a step" className="hidden flex-col gap-3 overflow-y-auto xl:flex">
-      {FLOW_NODE_GROUPS.map((g) => (
-        <div key={g.id} className="flex flex-col gap-1">
-          <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {g.label}
-          </h3>
-          {FLOW_NODE_TYPES.filter((t) => FLOW_NODE_META[t].group === g.id).map((t) => (
-            <button
-              key={t}
-              type="button"
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData(DRAG_TYPE, t);
-                e.dataTransfer.effectAllowed = 'move';
-              }}
-              onClick={() => onAdd(t)}
-              className="rounded-md border bg-card px-2 py-1.5 text-left text-sm hover:bg-accent"
-              title={FLOW_NODE_META[t].description}
-              aria-label={`Add ${FLOW_NODE_META[t].label}`}
-            >
-              {FLOW_NODE_META[t].label}
-            </button>
-          ))}
+    <nav
+      aria-label="Add a step"
+      className="hidden min-h-0 flex-col overflow-hidden rounded-lg border bg-surface xl:flex"
+    >
+      <div className="border-b p-2">
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-subtle-foreground"
+            aria-hidden
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find a step"
+            aria-label="Find a step"
+            className="h-8 pl-8"
+          />
         </div>
-      ))}
+      </div>
+      <div className="flex flex-col gap-3 overflow-y-auto p-2">
+        {FLOW_NODE_GROUPS.map((g) => {
+          const types = FLOW_NODE_TYPES.filter(
+            (t) => FLOW_NODE_META[t].group === g.id && matches(t),
+          );
+          if (types.length === 0) return null;
+          const group = STEP_GROUPS[g.id];
+          return (
+            <div key={g.id} className="flex flex-col gap-0.5">
+              <h3 className="px-1.5 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                {g.label}
+              </h3>
+              {types.map((t) => {
+                const Icon = STEP_ICONS[t];
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData(DRAG_TYPE, t);
+                      e.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onClick={() => onAdd(t)}
+                    className="group/item flex cursor-grab items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing"
+                    title={`${FLOW_NODE_META[t].description}. Click to add, or drag onto the canvas.`}
+                    aria-label={`Add ${FLOW_NODE_META[t].label}`}
+                  >
+                    <span
+                      className={cn(
+                        'flex size-7 shrink-0 items-center justify-center rounded-md',
+                        group?.tile,
+                      )}
+                    >
+                      <Icon className="size-3.5" aria-hidden />
+                    </span>
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-sm leading-5">{FLOW_NODE_META[t].label}</span>
+                      <span className="truncate text-[11px] leading-4 text-muted-foreground">
+                        {FLOW_NODE_META[t].description}
+                      </span>
+                    </span>
+                    <Plus
+                      className="ml-auto size-3.5 shrink-0 text-subtle-foreground opacity-0 group-hover/item:opacity-100"
+                      aria-hidden
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
+        {q && FLOW_NODE_TYPES.every((t) => !matches(t)) && (
+          <p className="px-1.5 py-4 text-center text-xs text-muted-foreground">No step matches.</p>
+        )}
+      </div>
     </nav>
   );
 }
@@ -437,9 +827,9 @@ function Builder({
     });
 
   return (
-    <div className="grid h-full grid-cols-[1fr_20rem] gap-3 xl:grid-cols-[11rem_1fr_22rem]">
+    <div className="grid h-full grid-cols-[1fr_20rem] gap-3 xl:grid-cols-[15rem_1fr_22rem]">
       <Palette onAdd={add} />
-      <div className="relative min-h-0 rounded-lg border">
+      <div className="relative min-h-0 overflow-hidden rounded-lg border bg-background">
         <AddStepMenu onAdd={add} />
         <Canvas
           def={def}
@@ -448,17 +838,11 @@ function Builder({
           selected={selected}
           setSelected={setSelected}
           path={path}
+          testing={testing}
+          onToggleTest={() => setTesting((v) => !v)}
         />
-        <Button
-          size="sm"
-          variant={testing ? 'default' : 'outline'}
-          className="absolute top-2 right-2 z-10"
-          onClick={() => setTesting((v) => !v)}
-        >
-          <FlaskConical className="size-4" aria-hidden /> {testing ? 'Close test' : 'Test'}
-        </Button>
       </div>
-      <aside className={cn('min-h-0 overflow-y-auto rounded-lg border p-3')}>
+      <aside className="min-h-0 overflow-y-auto rounded-lg border bg-surface p-4">
         {testing ? (
           <SimulatorPanel def={def} data={data} onPath={setPath} />
         ) : selected === TRIGGER_ID ? (
@@ -487,12 +871,35 @@ function Builder({
             }}
           />
         ) : (
-          <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-            <p>Add steps from the left, then click a step to set it up.</p>
-            <p>Click the trigger at the top to choose what starts the flow.</p>
-            <p>
-              Join steps by dragging from an exit to another step, or pick “Then” in a step’s
-              settings.
+          <div className="flex flex-col gap-4 text-sm">
+            <div>
+              <h2 className="text-base font-semibold">Build your flow</h2>
+              <p className="text-muted-foreground">Select a step to set it up here.</p>
+            </div>
+            <ol className="flex flex-col gap-3 text-muted-foreground">
+              {[
+                ['Choose the trigger', 'Click “Starts when” at the top of the canvas.'],
+                ['Add steps', 'Click or drag one from the list, or right-click the canvas.'],
+                [
+                  'Join them',
+                  'Drag from an exit to the next step, or pick “Then” in a step’s settings.',
+                ],
+                ['Test, then publish', 'Run it with Test before turning it on.'],
+              ].map(([title, text], i) => (
+                <li key={title} className="flex gap-2.5">
+                  <span className="tnum flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-subtle text-xs font-medium text-primary">
+                    {i + 1}
+                  </span>
+                  <span>
+                    <span className="block font-medium text-foreground">{title}</span>
+                    {text}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <p className="text-xs text-muted-foreground">
+              Press <kbd className="rounded border bg-muted px-1 font-mono text-[11px]">Delete</kbd>{' '}
+              to remove the selected step or connection.
             </p>
             {issues.filter((i) => i.level === 'error').length > 0 && (
               <p className="text-destructive">
